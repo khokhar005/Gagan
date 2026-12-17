@@ -1,0 +1,5 @@
+Read @POC_BLUEPRINT.md, @Database/01_PIEP_SCHEMA_DDL.sql, and @Database/02_PKG_PIEP_CORE.sql.
+
+CRITICAL STORAGE RULE: Do NOT connect to Oracle or install Oracle NuGet packages for this POC. Use @Database/01_PIEP_SCHEMA_DDL.sql strictly as the exact attribute, data type, and enum specification to create all C# classes in PIEP.Models (mapping every table column to a PascalCase C# property and every CHECK constraint to a C# enum/constant), and use @Database/02_PKG_PIEP_CORE.sql strictly as the business-logic specification for PIEP.BLL (e.g., NEW_TECH_BDU routing, Dual-Unit approval gate generating P/010001, and Officer Handover rules).
+
+Scaffold the 4-layer ASP.NET Core MVC solution (PIEP.Models, PIEP.DAL, PIEP.BLL, PIEP.Web). Implement thread-safe JsonFileStore<T> repositories in PIEP.DAL saving to /App_Data/*.json with auto-seeding of 3 realistic PFC power-sector proposals. Build the corporate Navy/Blue Bootstrap 5 _Layout.cshtml with a sidebar, top-bar Demo Role Switcher, Simulated Email Alerts bell drawer, and an Executive Dashboard with KPI cards and a filterable DataTable. Verify with dotnet build and dotnet run.

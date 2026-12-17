@@ -1,0 +1,2092 @@
+@model ProposalDetailViewModel
+@{
+    var p = Model.Proposal;
+    var f = p.FinancialSummary;
+    var u = Model.CurrentUser;
+    var propRef = p.ProposalNo ?? $"APP-#{p.ProposalId:D4}";
+    ViewData["Title"] = $"{propRef} - Proposal Workspace";
+    ViewData["PageHeading"] = "Proposal Appraisal & Workflow Workspace";
+
+    var eaReview = p.UnitReviews.FirstOrDefault(r => r.UnitType == ReviewUnitType.EA_UNIT);
+    var projReview = p.UnitReviews.FirstOrDefault(r => r.UnitType == ReviewUnitType.PROJECT_UNIT);
+    var eaStatus = eaReview?.ReviewStatus ?? ReviewStatus.PENDING;
+    var projStatus = projReview?.ReviewStatus ?? ReviewStatus.PENDING;
+
+    // 6-Stage Stepper Index (1..6)
+    int currentStepIndex = p.CurrentStage switch
+    {
+        ProposalStage.DRAFT or ProposalStage.SUBMITTED or ProposalStage.ED_ROUTED or ProposalStage.HOU_REVIEW or ProposalStage.REVISION_REQ or ProposalStage.REJECTED => 1,
+        ProposalStage.REGISTERED => 2,
+        ProposalStage.FASC_SCREENING or ProposalStage.FASC_SHORTLISTED => 3,
+        ProposalStage.DETAILED_APPRAISAL => 4,
+        ProposalStage.SANCTIONED => 5,
+        ProposalStage.ACTIVE_MONITORING or ProposalStage.CLOSED => 6,
+        _ => 1
+    };
+
+    var steps = new (int Index, string Title, string Sub)[]
+    {
+        (1, "ED / HOU Routing", "Tech Auto-Route & Marking"),
+        (2, "Dual-Unit Registered", "EA + Project -> P/XXXXXX"),
+        (3, "FASC Screening", p.IsOnlineFasc ? "Online FASC Fast-Track" : "Screening & Queries"),
+        (4, "Detailed Appraisal", "Appraisal & Maker-Checker"),
+        (5, "Sanctioned", "Sanction Letter & Loan No."),
+        (6, "Active Monitoring", "Disbursements & LIE/LFA")
+    };
+
+    string StepCss(int idx)
+    {
+        if (idx == 1 && p.CurrentStage == ProposalStage.REJECTED) return "step-rejected";
+        if (idx == 1 && p.CurrentStage == ProposalStage.REVISION_REQ) return "step-warning";
+        if (idx < currentStepIndex) return "step-complete";
+        if (idx == currentStepIndex) return "step-active";
+        return "";
+    }
+
+    string UnitCardCss(ReviewStatus st) => st switch
+    {
+        ReviewStatus.ACCEPTED => "unit-state-accepted",
+        ReviewStatus.REVISE => "unit-state-revise",
+        ReviewStatus.REJECTED => "unit-state-rejected",
+        _ => "unit-state-pending"
+    };
+
+    string UnitBadgeCss(ReviewStatus st) => st switch
+    {
+        ReviewStatus.ACCEPTED => "bg-success",
+        ReviewStatus.REVISE => "bg-warning text-dark",
+        ReviewStatus.REJECTED => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    var openQueriesCount = Model.Queries.Count(q => q.ThreadStatus != ThreadStatus.ACCEPTED_LOGGED);
+}
+
+<form id="workspaceCsrfForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+@if (TempData["SuccessMessage"] is string flashMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show small shadow-sm mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@flashMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div id="workspaceAlert" class="alert d-none small py-2 mb-3" role="alert"></div>
+
+<!-- Top Navigation & Status Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Executive Dashboard
+    </a>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge bg-pfc-navy px-3 py-2 tabular-nums" id="headerProposalNo">
+            @(p.ProposalNo ?? $"Pending Dual-Approval (APP-#{p.ProposalId:D4})")
+        </span>
+        @if (!string.IsNullOrWhiteSpace(p.LoanNo))
+        {
+            <span class="badge bg-success px-3 py-2 tabular-nums">@p.LoanNo</span>
+        }
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2" id="headerCurrentStage">
+            @p.CurrentStage
+        </span>
+        @if (p.IsOnlineFasc)
+        {
+            <span class="badge bg-info text-dark px-3 py-2">
+                <i class="bi bi-lightning-fill me-1"></i>Online FASC (Y)
+            </span>
+        }
+    </div>
+</div>
+
+<!-- Corporate Proposal Banner -->
+<div class="piep-banner mb-3">
+    <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+            <div class="small text-warning fw-semibold mb-1">@p.CompanyName &middot; @p.StateName (@p.Sector)</div>
+            <h2 class="h4 fw-bold mb-1">@p.ProjectName</h2>
+            <div class="small text-white-50">
+                Technology: <strong class="text-white">@p.TechnologyType</strong> &middot;
+                Scheme: <strong class="text-white">@p.SchemeType</strong>
+                @if (!string.IsNullOrWhiteSpace(p.SubSchemeType))
+                {
+                    <span>(@p.SubSchemeType)</span>
+                }
+            </div>
+        </div>
+        <div class="col-lg-4 text-lg-end tabular-nums">
+            <div class="small text-white-50">Amount Sought: <strong class="text-white fs-6">&#8377;@p.AmountSoughtCr.ToString("N2") Cr.</strong></div>
+            <div class="small text-white-50">Proposal Cost: <strong class="text-white">&#8377;@p.ProposalCostCr.ToString("N2") Cr.</strong></div>
+            <div class="small text-white-50">Receipt Date: <strong class="text-white">@p.ReceiptDate.ToLocalTime().ToString("dd MMM yyyy")</strong></div>
+        </div>
+    </div>
+</div>
+
+<!-- Visual 6-Stage Stepper -->
+<div class="piep-card p-3 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="small fw-bold text-uppercase" style="color: var(--pfc-navy); letter-spacing:0.05em;">
+            <i class="bi bi-diagram-3-fill me-1 text-primary"></i>Lifecycle Stage Tracker
+        </span>
+        <span class="small text-muted">Current Stage: <strong style="color: var(--pfc-navy);">@p.CurrentStage</strong></span>
+    </div>
+
+    <div class="piep-stepper">
+        @foreach (var st in steps)
+        {
+            var css = StepCss(st.Index);
+            <div class="stepper-step @css">
+                <div class="stepper-circle">
+                    @if (css == "step-complete")
+                    {
+                        <i class="bi bi-check-lg"></i>
+                    }
+                    else if (css == "step-rejected")
+                    {
+                        <i class="bi bi-x-lg"></i>
+                    }
+                    else
+                    {
+                        @st.Index
+                    }
+                </div>
+                <div class="stepper-label">@st.Title</div>
+                <div class="text-muted" style="font-size:0.67rem;">@st.Sub</div>
+            </div>
+        }
+    </div>
+
+    @if (p.CurrentStage == ProposalStage.REVISION_REQ)
+    {
+        <div class="alert alert-warning small py-2 mt-3 mb-0">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Revision Requested:</strong> One of the reviewing units has marked this proposal for revision. Re-acceptance by both EA Unit &amp; Project Unit is required to register.
+        </div>
+    }
+    else if (p.CurrentStage == ProposalStage.REJECTED)
+    {
+        <div class="alert alert-danger small py-2 mt-3 mb-0">
+            <i class="bi bi-x-octagon-fill me-2"></i>
+            <strong>Proposal Rejected:</strong> This proposal was rejected during review. Check the Dual-Unit Gate remarks and Audit Trail.
+        </div>
+    }
+</div>
+
+<!-- Tabbed Proposal Workspace -->
+<div class="piep-card">
+    <div class="border-bottom px-3 pt-1 bg-light rounded-top-3">
+        <ul class="nav piep-tabs" id="proposalWorkspaceTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="tab-overview-btn" data-bs-toggle="tab" data-bs-target="#tab-overview" type="button" role="tab">
+                    <i class="bi bi-file-earmark-bar-graph me-1"></i>Overview &amp; One-Pager
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-dualunit-btn" data-bs-toggle="tab" data-bs-target="#tab-dualunit" type="button" role="tab">
+                    <i class="bi bi-shield-check me-1"></i>Officer Marking &amp; Dual-Unit Gate
+                    @if (string.IsNullOrWhiteSpace(p.ProposalNo) && p.CurrentStage != ProposalStage.REJECTED)
+                    {
+                        <span class="badge rounded-pill bg-warning text-dark ms-1">Pending</span>
+                    }
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-queries-btn" data-bs-toggle="tab" data-bs-target="#tab-queries" type="button" role="tab">
+                    <i class="bi bi-chat-left-text me-1"></i>Information Requests &amp; Submissions
+                    <span class="badge rounded-pill @(openQueriesCount > 0 ? "bg-danger" : "bg-success") ms-1">@openQueriesCount Open</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-documents-btn" data-bs-toggle="tab" data-bs-target="#tab-documents" type="button" role="tab">
+                    <i class="bi bi-folder2-open me-1"></i>Document Vault (@Model.Documents.Count)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-audit-btn" data-bs-toggle="tab" data-bs-target="#tab-audit" type="button" role="tab">
+                    <i class="bi bi-clock-history me-1"></i>Audit History (@Model.AuditLogs.Count)
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="tab-content p-3 p-md-4">
+        <!-- ================= TAB 1: OVERVIEW & ONE-PAGER ================= -->
+        <div class="tab-pane fade show active" id="tab-overview" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-lg-8">
+                    <div class="border rounded-3 p-3 h-100">
+                        <h3 class="h6 fw-bold mb-3" style="color: var(--pfc-navy);">
+                            <i class="bi bi-cash-stack me-2 text-primary"></i>Executive Financial One-Pager (<code>PIEP_LOAN_FINANCIAL_SUMMARY</code>)
+                        </h3>
+                        <div class="row g-3 mb-3 tabular-nums">
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">Project Cost</div>
+                                <div class="fw-bold fs-6">&#8377;@(f?.ProjectCostCr.ToString("N2") ?? p.ProposalCostCr.ToString("N2")) Cr.</div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">Amount Sought</div>
+                                <div class="fw-bold fs-6">&#8377;@p.AmountSoughtCr.ToString("N2") Cr.</div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">Debt : Equity Ratio</div>
+                                <div class="fw-bold fs-6">@(f?.DebtEquityRatio ?? "70:30")</div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">Sanctioned Loan</div>
+                                <div class="fw-bold fs-6 text-success">&#8377;@(f?.SanctionedLoanCr.ToString("N2") ?? "0.00") Cr.</div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">Disbursed Amount</div>
+                                <div class="fw-bold fs-6 text-primary">&#8377;@(f?.DisbursedAmtCr.ToString("N2") ?? "0.00") Cr.</div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="text-muted small">Target / Actual COD</div>
+                                <div class="fw-bold fs-6">@(f?.CodDate?.ToString("dd MMM yyyy") ?? "TBD")</div>
+                            </div>
+                        </div>
+                        <div class="border-top pt-3 small">
+                            <div class="mb-2"><strong>Repayment Status:</strong> @(f?.RepaymentStatus ?? "Pre-Sanction")</div>
+                            <div class="mb-2"><strong>Security Status:</strong> @(f?.SecurityStatus ?? "Under Structuring")</div>
+                            @if (!string.IsNullOrWhiteSpace(f?.KeyHighlightNotes))
+                            {
+                                <div class="bg-light border rounded-3 p-2 mt-2 text-muted">
+                                    <i class="bi bi-info-circle-fill text-primary me-1"></i>@f.KeyHighlightNotes
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="border rounded-3 p-3 bg-light h-100">
+                        <h3 class="h6 fw-bold mb-2" style="color: var(--pfc-navy);">
+                            <i class="bi bi-sliders me-2 text-primary"></i>Lifecycle Stage Progression
+                        </h3>
+                        <p class="small text-muted mb-3">
+                            PFC internal officers can transition registered proposals through FASC Screening, Detailed Appraisal, Sanction, and Monitoring.
+                        </p>
+                        @if (u.IsPfcInternal)
+                        {
+                            <form id="advanceStageForm">
+                                <div class="mb-2">
+                                    <label class="form-label small fw-semibold mb-1" for="targetStageSelect">Move Stage To</label>
+                                    <select id="targetStageSelect" class="form-select form-select-sm">
+                                        @foreach (var stageVal in Enum.GetValues<ProposalStage>())
+                                        {
+                                            <option value="@stageVal" selected="@(stageVal == p.CurrentStage)">@stageVal</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-semibold mb-1" for="stageRemarks">Transition Remarks</label>
+                                    <input type="text" id="stageRemarks" class="form-control form-control-sm" placeholder="e.g., Shortlisted by FASC Committee" />
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary w-100 fw-semibold">
+                                    <i class="bi bi-arrow-right-circle me-1"></i>Update Stage
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <div class="alert alert-secondary small py-2 mb-0">
+                                <i class="bi bi-lock-fill me-1"></i>Stage progression controls are restricted to PFC Internal Officer roles.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Standard PAMS Proposal Particulars & Amount Sought Breakdown -->
+            <div class="border rounded-3 p-3 mt-4">
+                <h3 class="h6 fw-bold mb-3" style="color: var(--pfc-navy);">
+                    <i class="bi bi-card-checklist me-2 text-primary"></i>Standard PAMS Proposal Particulars
+                </h3>
+                <div class="row g-2 small">
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Proposal Date</span><strong>@p.ProposalDate.ToLocalTime().ToString("dd MMM yyyy")</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Organization ID</span><strong>@(string.IsNullOrWhiteSpace(p.OrganizationId) ? "PFC" : p.OrganizationId)</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Loan Type / Nature</span><strong>@p.LoanType &middot; @p.ProposalNature</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">ERP Scheme Code</span><code>@(string.IsNullOrWhiteSpace(p.ErpSchemeCode) ? "-" : p.ErpSchemeCode)</code></div>
+
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Main / Sub / Sub-Sub Type</span><strong>@(string.IsNullOrWhiteSpace(p.MainType) ? p.SchemeType : $"{p.MainType} / {p.SubType}{(string.IsNullOrWhiteSpace(p.SubSubType) ? "" : " / " + p.SubSubType)}")</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Max Permissible Loan</span><strong>@p.MaxPermissibleLoanPct.ToString("0.##")% (@(p.MaxPermissibleAmountCr > 0 ? $"₹{p.MaxPermissibleAmountCr:N2} Cr." : "-"))</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Capacity (MW) &amp; Location</span><strong>@(p.CapacityMw.HasValue ? $"{p.CapacityMw:N2} MW" : "-") @(string.IsNullOrWhiteSpace(p.Location) ? "" : $"· {p.Location}")</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Project Fin. / Site Visit</span><strong>@(p.ProjectFinancing ? "Yes" : "No") / @(p.SiteVisitRequired ? "Yes" : "No")</strong></div>
+
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Sanction Dept.</span><strong>@(string.IsNullOrWhiteSpace(p.SanctionDepartment) ? "-" : p.SanctionDepartment)</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Disb. Dept.</span><strong>@(string.IsNullOrWhiteSpace(p.DisbursementDepartment) ? "-" : p.DisbursementDepartment)</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Letter No. / Master Loan</span><strong>@(string.IsNullOrWhiteSpace(p.LetterNo) ? "-" : p.LetterNo) @(string.IsNullOrWhiteSpace(p.ExistingMasterLoanNo) ? "" : $"({p.ExistingMasterLoanNo})")</strong></div>
+                    <div class="col-md-3 col-6"><span class="text-muted d-block">Complete Info / HoU Date</span><strong>@(p.CompleteInfoReceiptDate?.ToLocalTime().ToString("dd MMM yyyy") ?? "-") / @(p.ReceiptByHouDate?.ToLocalTime().ToString("dd MMM yyyy") ?? "-")</strong></div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(p.Remarks))
+                {
+                    <div class="small mt-2 pt-2 border-top"><strong>Proposal Remarks:</strong> @p.Remarks</div>
+                }
+
+                @if (p.AmountSoughtDetails is { Count: > 0 })
+                {
+                    <div class="mt-3 pt-3 border-top">
+                        <div class="small fw-bold text-uppercase text-muted mb-2">Amount Sought Details (Product Master)</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered align-middle small mb-0 tabular-nums">
+                                <thead class="table-light">
+                                <tr>
+                                    <th>Code</th>
+                                    <th>Product</th>
+                                    <th>Entry Type</th>
+                                    <th>Currency</th>
+                                    <th class="text-end">Amount (in Currency)</th>
+                                    <th class="text-end">Exchange Rate</th>
+                                    <th class="text-end">Amount (&#8377; Cr.)</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var item in p.AmountSoughtDetails)
+                                {
+                                    <tr>
+                                        <td><code>@item.ProductCode</code></td>
+                                        <td class="fw-semibold">@item.ProductName</td>
+                                        <td>@item.EntryType</td>
+                                        <td>@item.Currency</td>
+                                        <td class="text-end">@item.AmountSoughtInCurrency.ToString("N2")</td>
+                                        <td class="text-end">@item.ExchangeRate.ToString("N2")</td>
+                                        <td class="text-end fw-bold">&#8377;@item.AmountInrCr.ToString("N2")</td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- ================= TAB 2: OFFICER MARKING & DUAL-UNIT GATE ================= -->
+        <div class="tab-pane fade" id="tab-dualunit" role="tabpanel">
+            <!-- Section A: Dual-Unit Approval Gate (PIEP_PROPOSAL_UNIT_REVIEWS / SP_SUBMIT_UNIT_REVIEW) -->
+            <div class="mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h3 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                            <i class="bi bi-shield-check me-2 text-primary"></i>Dual-Unit Approval Gate (<code>PIEP_PROPOSAL_UNIT_REVIEWS</code>)
+                        </h3>
+                        <div class="small text-muted">
+                            Enforces <code>SP_SUBMIT_UNIT_REVIEW</code>: Unique Proposal No. (<code>P/010001</code> format) generates and moves stage to <code>REGISTERED</code> <strong>only when BOTH EA_UNIT and PROJECT_UNIT accept</strong>.
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(p.ProposalNo))
+                    {
+                        <span class="badge bg-success px-3 py-2">
+                            <i class="bi bi-patch-check-fill me-1"></i>Registered: @p.ProposalNo
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark px-3 py-2">
+                            <i class="bi bi-hourglass-split me-1"></i>Awaiting Dual-Unit Concurrence
+                        </span>
+                    }
+                </div>
+
+                <div class="row g-3">
+                    <!-- EA_UNIT Card -->
+                    <div class="col-md-6">
+                        <div class="dual-unit-card @UnitCardCss(eaStatus)">
+                            <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-bold" style="color: var(--pfc-navy);">Entity Appraisal Unit (<code>EA_UNIT</code>)</div>
+                                    <div class="small text-muted">Sponsor net worth, balance sheet &amp; credit rating review</div>
+                                </div>
+                                <span class="badge @UnitBadgeCss(eaStatus)">@eaStatus</span>
+                            </div>
+                            <div class="p-3">
+                                @if (eaReview is not null)
+                                {
+                                    <div class="small text-muted mb-1">
+                                        Reviewed by <strong>@eaReview.ReviewedByName</strong> &middot; @eaReview.ActionDate.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")
+                                    </div>
+                                    <div class="small bg-light border rounded-2 p-2 mb-3">@eaReview.Remarks</div>
+                                }
+
+                                @if (u.IsPfcInternal && u.Role != DemoRole.Project_Officer)
+                                {
+                                    <form class="js-unit-review-form" data-unit="EA_UNIT">
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-semibold mb-1">EA Unit Review Remarks <span class="text-danger">*</span></label>
+                                            <textarea class="form-control form-control-sm js-review-remarks" rows="2" required
+                                                      placeholder="Enter financial appraisal / credit verification remarks..."></textarea>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <button type="button" class="btn btn-sm btn-success fw-semibold js-submit-review-btn" data-status="ACCEPTED">
+                                                <i class="bi bi-check-circle me-1"></i>Accept
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-warning fw-semibold js-submit-review-btn" data-status="REVISE">
+                                                <i class="bi bi-arrow-repeat me-1"></i>Revise
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-danger fw-semibold js-submit-review-btn" data-status="REJECTED">
+                                                <i class="bi bi-x-circle me-1"></i>Reject
+                                            </button>
+                                        </div>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <div class="alert alert-light border small py-2 mb-0 text-muted">
+                                        <i class="bi bi-info-circle me-1"></i>Switch Demo Role to <strong>EA_Officer</strong> (or HOU / ED) to submit EA Unit decision.
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PROJECT_UNIT Card -->
+                    <div class="col-md-6">
+                        <div class="dual-unit-card @UnitCardCss(projStatus)">
+                            <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-bold" style="color: var(--pfc-navy);">Project Technical Unit (<code>PROJECT_UNIT</code>)</div>
+                                    <div class="small text-muted">DPR, PPA/FSA, CEA clearances &amp; technical feasibility</div>
+                                </div>
+                                <span class="badge @UnitBadgeCss(projStatus)">@projStatus</span>
+                            </div>
+                            <div class="p-3">
+                                @if (projReview is not null)
+                                {
+                                    <div class="small text-muted mb-1">
+                                        Reviewed by <strong>@projReview.ReviewedByName</strong> &middot; @projReview.ActionDate.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")
+                                    </div>
+                                    <div class="small bg-light border rounded-2 p-2 mb-3">@projReview.Remarks</div>
+                                }
+
+                                @if (u.IsPfcInternal && u.Role != DemoRole.EA_Officer)
+                                {
+                                    <form class="js-unit-review-form" data-unit="PROJECT_UNIT">
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-semibold mb-1">Project Unit Review Remarks <span class="text-danger">*</span></label>
+                                            <textarea class="form-control form-control-sm js-review-remarks" rows="2" required
+                                                      placeholder="Enter DPR, PPA/Coal linkage, and technical readiness remarks..."></textarea>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <button type="button" class="btn btn-sm btn-success fw-semibold js-submit-review-btn" data-status="ACCEPTED">
+                                                <i class="bi bi-check-circle me-1"></i>Accept
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-warning fw-semibold js-submit-review-btn" data-status="REVISE">
+                                                <i class="bi bi-arrow-repeat me-1"></i>Revise
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-danger fw-semibold js-submit-review-btn" data-status="REJECTED">
+                                                <i class="bi bi-x-circle me-1"></i>Reject
+                                            </button>
+                                        </div>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <div class="alert alert-light border small py-2 mb-0 text-muted">
+                                        <i class="bi bi-info-circle me-1"></i>Switch Demo Role to <strong>Project_Officer</strong> (or HOU / ED) to submit Project Unit decision.
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section B: ED -> HOU -> Officer Marking Controls (PIEP_OFFICER_ASSIGNMENTS) -->
+            <div class="border-top pt-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h3 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                        <i class="bi bi-person-lines-fill me-2 text-primary"></i>ED &rarr; HOU &rarr; Officer Marking &amp; Handover (<code>PIEP_OFFICER_ASSIGNMENTS</code>)
+                    </h3>
+                    @if (u.Role is DemoRole.HOU or DemoRole.ED_Projects or DemoRole.ED_BDU)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#workspaceHandoverModal">
+                            <i class="bi bi-arrow-left-right me-1"></i>Officer Transfer / Handover (<code>SP_TRANSFER_OFFICER_RIGHTS</code>)
+                        </button>
+                    }
+                    else
+                    {
+                        <span class="badge bg-light text-muted border">Switch to HOU / ED for Officer Handover</span>
+                    }
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-lg-5">
+                        <div class="border rounded-3 p-3 bg-light h-100">
+                            @if (u.IsPfcInternal)
+                            {
+                                <form id="assignOfficerForm">
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold mb-1" for="assignRoleSelect">Role to Mark / Assign</label>
+                                        <select id="assignRoleSelect" class="form-select form-select-sm" required>
+                                            <option value="HOU">HOU (Head of Unit — advances ED_ROUTED to HOU_REVIEW)</option>
+                                            <option value="PROJECT_OFFICER">PROJECT_OFFICER (Dealing Project Officer)</option>
+                                            <option value="EA_OFFICER">EA_OFFICER (Dealing Entity Appraisal Officer)</option>
+                                            <option value="LEGAL_OFFICER">LEGAL_OFFICER (Legal &amp; Documentation Officer)</option>
+                                            <option value="ED">ED (Executive Director)</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold mb-1" for="assignOfficerSelect">Select PFC Officer</label>
+                                        <select id="assignOfficerSelect" class="form-select form-select-sm" required>
+                                            @foreach (var off in Model.AllOfficers.Where(o => o.IsActive))
+                                            {
+                                                <option value="@off.OfficerId">@off.FullName (@off.DesignationRole &middot; @off.UnitName Unit)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold mb-1" for="assignRemarks">Marking / Handover Remarks</label>
+                                        <input type="text" id="assignRemarks" class="form-control form-control-sm" placeholder="e.g., Marked by ED to HOU for technical & EA appraisal" />
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-primary w-100 fw-semibold">
+                                        <i class="bi bi-person-check-fill me-1"></i>Mark / Assign Officer
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="alert alert-secondary small py-2 mb-0">
+                                    <i class="bi bi-lock-fill me-1"></i>Officer marking is restricted to PFC Internal Officers (ED / HOU).
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="col-lg-7">
+                        <div class="table-responsive border rounded-3">
+                            <table class="table table-piep table-sm align-middle mb-0">
+                                <thead>
+                                <tr>
+                                    <th>Role</th>
+                                    <th>Officer</th>
+                                    <th>Status</th>
+                                    <th>Marked By / Date</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var a in p.OfficerAssignments.OrderByDescending(x => x.IsCurrentOwner).ThenByDescending(x => x.AssignedOn))
+                                {
+                                    <tr class="@(a.IsCurrentOwner ? "" : "opacity-50")">
+                                        <td><span class="badge bg-light text-dark border">@a.AssignedRole</span></td>
+                                        <td>
+                                            <div class="fw-semibold small">@a.OfficerName</div>
+                                            @if (!string.IsNullOrWhiteSpace(a.HandoverRemarks))
+                                            {
+                                                <div class="text-muted" style="font-size:0.72rem;">@a.HandoverRemarks</div>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (a.IsCurrentOwner)
+                                            {
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">Current Owner</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary-subtle text-secondary">Transferred</span>
+                                            }
+                                        </td>
+                                        <td class="small text-muted">
+                                            <div>@a.AssignedByName</div>
+                                            <div style="font-size:0.71rem;">@a.AssignedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 3: INFORMATION REQUESTS & SUBMISSIONS (QUERY LOOP) ================= -->
+        <div class="tab-pane fade" id="tab-queries" role="tabpanel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h3 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                        <i class="bi bi-arrow-repeat me-2 text-primary"></i>FASC Screening &amp; Detailed Appraisal Query Loop
+                    </h3>
+                    <div class="small text-muted">
+                        Strict Maker–Checker Flow: <strong>PFC Officer Raises Query</strong> &rarr; <strong>Borrower MAKER Drafts</strong> &rarr; <strong>Borrower CHECKER_AUTH e-Signs</strong> &rarr; <strong>PFC Officer Accepts or Returns</strong>
+                    </div>
+                </div>
+                @if (u.IsPfcInternal)
+                {
+                    <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#raiseQueryModal">
+                        <i class="bi bi-plus-circle-fill me-1"></i>Raise Information Request
+                    </button>
+                }
+                else
+                {
+                    <span class="badge bg-light text-dark border px-3 py-2">
+                        Active Role: <strong>@u.RoleLabel</strong>
+                    </span>
+                }
+            </div>
+
+            @if (!Model.Queries.Any())
+            {
+                <div class="text-center py-5 border rounded-3 bg-light text-muted">
+                    <i class="bi bi-chat-square-text fs-1 d-block mb-2 opacity-50"></i>
+                    <div class="fw-semibold">No Information Request Threads yet</div>
+                    <div class="small">Switch to a PFC Officer role and click <strong>Raise Information Request</strong> to start a Maker–Checker query loop.</div>
+                </div>
+            }
+            else
+            {
+                @foreach (var q in Model.Queries)
+                {
+                    var threadBadge = q.ThreadStatus switch
+                    {
+                        ThreadStatus.ACCEPTED_LOGGED => "bg-success",
+                        ThreadStatus.BORROWER_SUBMITTED => "bg-primary",
+                        ThreadStatus.CLARIFY => "bg-warning text-dark",
+                        _ => "bg-danger"
+                    };
+
+                    var queryLetterDocs = Model.Documents.Where(d => d.ThreadId == q.ThreadId && d.DocCategory == DocCategory.QUERY_LETTER).ToList();
+                    var pendingCheckerBatch = q.Batches.LastOrDefault(b => b.BatchStatus is BatchStatus.PENDING_CHECKER or BatchStatus.MAKER_DRAFT);
+                    var submittedBatch = q.Batches.LastOrDefault(b => b.BatchStatus == BatchStatus.SUBMITTED_TO_PFC);
+
+                    <div class="query-thread-card">
+                        <div class="query-thread-header d-flex flex-wrap justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span class="badge bg-pfc-navy">Query #@q.ThreadId</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">@q.StageName</span>
+                                    <span class="badge bg-light text-dark border">@q.RequestType</span>
+                                    <span class="badge @threadBadge">@q.ThreadStatus</span>
+                                </div>
+                                <div class="fw-bold" style="color: var(--pfc-navy);">@q.SubjectLine</div>
+                                <div class="small text-muted mt-1">
+                                    Raised by <strong>@q.RaisedByOfficerName</strong> on @q.CreatedOn.ToLocalTime().ToString("dd MMM yyyy")
+                                    @if (q.DueDate.HasValue)
+                                    {
+                                        <span>&middot; Due: <strong>@q.DueDate.Value.ToLocalTime().ToString("dd MMM yyyy")</strong></span>
+                                    }
+                                </div>
+                            </div>
+                            @if (queryLetterDocs.Any())
+                            {
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                                    <i class="bi bi-paperclip me-1"></i>@queryLetterDocs.Count Attachment(s)
+                                </span>
+                            }
+                        </div>
+
+                        <div class="p-3">
+                            <div class="p-2 px-3 rounded-3 bg-light border small mb-3">
+                                <div><strong>PFC Query Details:</strong> @q.QueryText</div>
+                                @if (!string.IsNullOrWhiteSpace(q.Remarks))
+                                {
+                                    <div class="mt-1 pt-1 border-top text-muted">
+                                        <strong>Remarks:</strong> @q.Remarks
+                                    </div>
+                                }
+                                @if (queryLetterDocs.Any())
+                                {
+                                    <div class="mt-2 pt-2 border-top d-flex flex-column gap-1">
+                                        <div class="fw-semibold text-muted" style="font-size:0.74rem;">Attached Query Documents:</div>
+                                        @foreach (var qDoc in queryLetterDocs)
+                                        {
+                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 bg-white border rounded-2 px-2 py-1">
+                                                <div class="small">
+                                                    <a asp-controller="Documents" asp-action="Download" asp-route-id="@qDoc.DocId"
+                                                       class="fw-semibold text-decoration-none">
+                                                        <i class="bi bi-file-earmark-arrow-down me-1"></i>@qDoc.OriginalFileName
+                                                    </a>
+                                                    @if (!string.IsNullOrWhiteSpace(qDoc.Remarks))
+                                                    {
+                                                        <span class="text-muted ms-2">&mdash; @qDoc.Remarks</span>
+                                                    }
+                                                </div>
+                                                <span class="badge bg-light text-secondary border tabular-nums">
+                                                    @((qDoc.FileSizeBytes / 1024.0).ToString("N0")) KB
+                                                </span>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Submission Batches History -->
+                            @if (q.Batches.Any())
+                            {
+                                <div class="small fw-bold text-uppercase text-muted mb-2" style="letter-spacing:0.04em;">
+                                    Submission Batches (@q.Batches.Count)
+                                </div>
+
+                                @foreach (var b in q.Batches.OrderBy(x => x.BatchNo))
+                                {
+                                    var bCss = b.BatchStatus switch
+                                    {
+                                        BatchStatus.ACCEPTED => "batch-accepted",
+                                        BatchStatus.CLARIFY_RETURNED => "batch-clarify",
+                                        BatchStatus.PENDING_CHECKER or BatchStatus.MAKER_DRAFT => "batch-pending-checker",
+                                        _ => ""
+                                    };
+                                    var batchDocs = Model.Documents.Where(d => b.AttachedDocIds.Contains(d.DocId) || d.BatchId == b.BatchId).ToList();
+
+                                    <div class="batch-card @bCss">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                            <div class="fw-bold small" style="color: var(--pfc-navy);">
+                                                Batch #@b.BatchNo
+                                                <span class="badge bg-light text-dark border ms-1">@b.BatchStatus</span>
+                                                @if (b.IsPhysicalSub)
+                                                {
+                                                    <span class="badge bg-secondary ms-1"><i class="bi bi-box-seam me-1"></i>Physical Copy Submitted</span>
+                                                }
+                                            </div>
+                                            <span class="small text-muted">Maker: @b.MakerName (@b.MakerSavedOn.ToLocalTime().ToString("dd MMM yyyy hh:mm tt"))</span>
+                                        </div>
+
+                                        <div class="small mb-2" style="white-space: pre-line;">@b.ResponseRemarks</div>
+
+                                        @if (batchDocs.Any())
+                                        {
+                                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                                @foreach (var bd in batchDocs)
+                                                {
+                                                    <a asp-controller="Documents" asp-action="Download" asp-route-id="@bd.DocId"
+                                                       class="badge bg-white text-primary border text-decoration-none py-1 px-2">
+                                                        <i class="bi bi-paperclip me-1"></i>@bd.OriginalFileName (@((bd.FileSizeBytes / 1024.0).ToString("N0")) KB)
+                                                    </a>
+                                                }
+                                            </div>
+                                        }
+
+                                        @if (!string.IsNullOrWhiteSpace(b.ESignHash))
+                                        {
+                                            <div class="mt-2">
+                                                <span class="esign-chip">
+                                                    <i class="bi bi-patch-check-fill"></i>
+                                                    Digitally Signed by @b.CheckerName (@b.CheckerSignedOn?.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")) &middot; @b.ESignHash
+                                                </span>
+                                            </div>
+                                        }
+
+                                        @if (!string.IsNullOrWhiteSpace(b.OfficerRemarks))
+                                        {
+                                            <div class="mt-2 pt-2 border-top small">
+                                                <strong>PFC Officer Review (@b.ReviewedByOfficerName):</strong>
+                                                <span class="@(b.BatchStatus == BatchStatus.ACCEPTED ? "text-success" : "text-danger") fw-semibold">@b.OfficerRemarks</span>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            }
+
+                            <!-- ===== STRICT MAKER -> CHECKER -> PFC OFFICER ACTION PANELS ===== -->
+                            @if (q.ThreadStatus != ThreadStatus.ACCEPTED_LOGGED)
+                            {
+                                <div class="mt-3 pt-3 border-top">
+                                    @* STEP 1: BORROWER MAKER DRAFTS RESPONSE (when OPEN or CLARIFY and not yet signed) *@
+                                    @if ((q.ThreadStatus is ThreadStatus.OPEN or ThreadStatus.CLARIFY) && pendingCheckerBatch is null)
+                                    {
+                                        @if (u.Role == DemoRole.BorrowerMaker)
+                                        {
+                                            <form class="js-maker-draft-form border rounded-3 p-3 bg-light" data-thread-id="@q.ThreadId" enctype="multipart/form-data">
+                                                <div class="fw-bold small mb-2" style="color: var(--pfc-navy);">
+                                                    <i class="bi bi-pencil-square me-1 text-warning"></i>Borrower MAKER — Prepare Response Batch #@(q.Batches.Count + 1)
+                                                </div>
+                                                <div class="mb-2">
+                                                    <label class="form-label small fw-semibold mb-1">Response Remarks <span class="text-danger">*</span></label>
+                                                    <textarea name="ResponseRemarks" class="form-control form-control-sm" rows="2" required
+                                                              placeholder="Summarize compliance, documents attached, and clarifications..."></textarea>
+                                                </div>
+                                                <div class="row g-2 align-items-center mb-3">
+                                                    <div class="col-md-7">
+                                                        <label class="form-label small fw-semibold mb-1">Attach Multi-File Response Package (up to 200 MB)</label>
+                                                        <input type="file" name="batchFiles" multiple class="form-control form-control-sm" />
+                                                    </div>
+                                                    <div class="col-md-5 pt-md-3">
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="checkbox" name="IsPhysicalSub" value="true" id="physSub_@q.ThreadId" />
+                                                            <label class="form-check-label small fw-semibold" for="physSub_@q.ThreadId">
+                                                                Physical Copy Submitted (<code>IS_PHYSICAL_SUB = 'Y'</code>)
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="d-flex flex-wrap gap-2">
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary js-maker-submit-btn" data-send-checker="false">
+                                                        <i class="bi bi-save me-1"></i>Save as Maker Draft
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-primary fw-semibold js-maker-submit-btn" data-send-checker="true">
+                                                        <i class="bi bi-send-check me-1"></i>Submit to Checker (CHECKER_AUTH) for e-Sign
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <div class="alert alert-warning small py-2 mb-0">
+                                                <i class="bi bi-person-exclamation me-1"></i>
+                                                <strong>Awaiting Borrower MAKER:</strong> Switch Demo Role in the top bar to <code>BorrowerMaker</code> to draft Response Batch #@(q.Batches.Count + 1).
+                                            </div>
+                                        }
+                                    }
+                                    @* STEP 2: BORROWER CHECKER_AUTH DIGITALLY ACKNOWLEDGES & SUBMITS TO PFC *@
+                                    else if (pendingCheckerBatch is not null)
+                                    {
+                                        @if (u.Role == DemoRole.BorrowerChecker)
+                                        {
+                                            <div class="border border-success rounded-3 p-3" style="background:#F0FDF4;">
+                                                <div class="fw-bold small text-success mb-2">
+                                                    <i class="bi bi-shield-lock-fill me-1"></i>Borrower CHECKER_AUTH (Auth Signatory) — Digital Acknowledgement &amp; Submission
+                                                </div>
+                                                <div class="mb-2">
+                                                    <input type="text" class="form-control form-control-sm js-checker-note"
+                                                           placeholder="Optional Auth Signatory sign-off note..." />
+                                                </div>
+                                                <button type="button" class="btn btn-sm btn-success fw-semibold js-checker-sign-btn"
+                                                        data-thread-id="@q.ThreadId" data-batch-id="@pendingCheckerBatch.BatchId">
+                                                    <i class="bi bi-patch-check-fill me-1"></i>Digitally Acknowledge (Generate SHA-256 e-Sign Hash) &amp; Submit to PFC
+                                                </button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="alert alert-info small py-2 mb-0">
+                                                <i class="bi bi-key-fill me-1"></i>
+                                                <strong>Awaiting Borrower CHECKER_AUTH e-Sign:</strong> Batch #@pendingCheckerBatch.BatchNo is ready. Switch Demo Role to <code>BorrowerChecker</code> to digitally sign &amp; submit to PFC.
+                                            </div>
+                                        }
+                                    }
+                                    @* STEP 3: PFC OFFICER REVIEWS SUBMITTED BATCH (ACCEPT & LOG OR RETURN CLARIFY_RETURNED) *@
+                                    else if (submittedBatch is not null)
+                                    {
+                                        @if (u.IsPfcInternal)
+                                        {
+                                            <div class="border border-primary rounded-3 p-3" style="background:#EFF6FF;">
+                                                <div class="fw-bold small mb-2" style="color: var(--pfc-navy);">
+                                                    <i class="bi bi-clipboard-check-fill me-1 text-primary"></i>PFC Officer Review — Signed Batch #@submittedBatch.BatchNo
+                                                </div>
+                                                <div class="mb-2">
+                                                    <textarea class="form-control form-control-sm js-officer-remarks" rows="2" required
+                                                              placeholder="Enter officer appraisal/verification remarks (required for Accept or Return)..."></textarea>
+                                                </div>
+                                                <div class="d-flex flex-wrap gap-2">
+                                                    <button type="button" class="btn btn-sm btn-success fw-semibold js-officer-review-btn"
+                                                            data-thread-id="@q.ThreadId" data-batch-id="@submittedBatch.BatchId" data-accept="true">
+                                                        <i class="bi bi-check2-all me-1"></i>Accept &amp; Log (ACCEPTED_LOGGED)
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-danger fw-semibold js-officer-review-btn"
+                                                            data-thread-id="@q.ThreadId" data-batch-id="@submittedBatch.BatchId" data-accept="false">
+                                                        <i class="bi bi-arrow-return-left me-1"></i>Return for Clarification (CLARIFY_RETURNED)
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="alert alert-primary small py-2 mb-0">
+                                                <i class="bi bi-hourglass-split me-1"></i>
+                                                <strong>Submitted to PFC:</strong> Switch Demo Role to a PFC Officer (e.g., <code>Project_Officer</code> or <code>EA_Officer</code>) to Accept &amp; Log or Return for Clarification.
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <!-- ================= TAB 4: LIFECYCLE DOCUMENT VAULT & AMENDMENTS REGISTER ================= -->
+        <div class="tab-pane fade" id="tab-documents" role="tabpanel">
+            @{
+                var vaultCategories = new[]
+                {
+                    DocCategory.SANCTION_LETTER,
+                    DocCategory.LOAN_AGREEMENT,
+                    DocCategory.TRA_AGREEMENT,
+                    DocCategory.PROJECT_CONTRACT,
+                    DocCategory.REVENUE_CONTRACT,
+                    DocCategory.DISBURSEMENT,
+                    DocCategory.LIE_PMA_REPORT,
+                    DocCategory.LFA_REPORT
+                };
+            }
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h3 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                        <i class="bi bi-folder2-open me-2 text-primary"></i>Lifecycle Document Vault (<code>PIEP_PROJECT_DOCUMENTS</code>)
+                    </h3>
+                    <div class="small text-muted">
+                        Role-Based Vault Rules: <code>LOAN_AGREEMENT</code> (Legal Officer) &middot; <code>SANCTION_LETTER</code> &amp; <code>TRA_AGREEMENT</code> (Project Officer) &middot; Storage: <code>/App_Data/Uploads/@p.ProposalId/</code>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#uploadVaultModal">
+                        <i class="bi bi-cloud-arrow-up-fill me-1"></i>Upload Vault Document
+                    </button>
+                    @if (u.IsPfcInternal)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-dark fw-semibold" data-bs-toggle="modal" data-bs-target="#addAmendmentModal">
+                            <i class="bi bi-journal-plus me-1"></i>Record Amendment
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <!-- Categorized Filter Pills -->
+            <div class="d-flex flex-wrap gap-1 mb-3" id="vaultCategoryPills">
+                <button type="button" class="vault-filter-pill active" data-cat="ALL">All (@Model.Documents.Count)</button>
+                @foreach (var cat in vaultCategories)
+                {
+                    var catCount = Model.Documents.Count(d => d.DocCategory == cat);
+                    <button type="button" class="vault-filter-pill" data-cat="@cat">@cat.ToString().Replace("_", " ") (@catCount)</button>
+                }
+                <button type="button" class="vault-filter-pill" data-cat="OTHER_GROUP">Origination / Queries / Chat</button>
+            </div>
+
+            @if (!Model.Documents.Any())
+            {
+                <div class="text-muted small py-4 text-center border rounded-3 mb-4">No documents uploaded for this proposal yet.</div>
+            }
+            else
+            {
+                <div class="table-responsive border rounded-3 mb-4">
+                    <table class="table table-piep table-sm align-middle mb-0" id="vaultDocumentsTable">
+                        <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Document &amp; Remarks</th>
+                            <th>Period / Ref</th>
+                            <th>Uploaded By</th>
+                            <th class="text-end">Size</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var doc in Model.Documents)
+                        {
+                            var isCoreVault = vaultCategories.Contains(doc.DocCategory);
+                            <tr data-doc-cat="@doc.DocCategory" data-is-core="@(isCoreVault ? "Y" : "N")">
+                                <td><span class="badge bg-pfc-navy">@doc.DocCategory</span></td>
+                                <td>
+                                    <div class="fw-semibold small">@doc.OriginalFileName</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">@doc.Remarks</div>
+                                    <div class="text-muted font-monospace" style="font-size:0.67rem;">SHA256: @(doc.Sha256Checksum.Length > 16 ? doc.Sha256Checksum[..16] + "..." : doc.Sha256Checksum)</div>
+                                </td>
+                                <td class="small"><span class="badge bg-light text-dark border">@(doc.PeriodOrRef ?? "-")</span></td>
+                                <td class="small">
+                                    <div>@doc.UploadedByName</div>
+                                    <div class="text-muted" style="font-size:0.71rem;">@doc.UploadedByRole &middot; @doc.UploadedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+                                </td>
+                                <td class="text-end small tabular-nums">
+                                    @(doc.FileSizeBytes >= 1048576
+                                        ? $"{doc.FileSizeBytes / 1048576.0:N2} MB"
+                                        : $"{doc.FileSizeBytes / 1024.0:N1} KB")
+                                </td>
+                                <td class="text-end">
+                                    <a asp-controller="Documents" asp-action="Download" asp-route-id="@doc.DocId"
+                                       class="btn btn-sm btn-outline-primary py-0 px-2" title="Download">
+                                        <i class="bi bi-download"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <!-- Dedicated Amendments Register Grid (PIEP_AMENDMENT_RECORDS) -->
+            <div class="border-top pt-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h3 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                            <i class="bi bi-journal-bookmark-fill me-2 text-primary"></i>Amendments Register (<code>PIEP_AMENDMENT_RECORDS</code>)
+                        </h3>
+                        <div class="small text-muted">Chronological record of SCOD extensions, covenant modifications &amp; sanction amendments</div>
+                    </div>
+                    <span class="badge bg-secondary">@p.Amendments.Count Record(s)</span>
+                </div>
+
+                @if (!p.Amendments.Any())
+                {
+                    <div class="text-muted small py-3 text-center border rounded-3 bg-light">
+                        No amendments recorded for this proposal.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive border rounded-3">
+                        <table class="table table-piep table-sm align-middle mb-0">
+                            <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Amendment Date</th>
+                                <th>Particulars</th>
+                                <th>Remarks</th>
+                                <th>Recorded By</th>
+                                <th class="text-end">Attached Letter</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var am in p.Amendments.OrderByDescending(x => x.AmendmentDate))
+                            {
+                                <tr>
+                                    <td class="fw-bold small">#@am.AmendmentId</td>
+                                    <td class="small text-nowrap tabular-nums">@am.AmendmentDate.ToString("dd MMM yyyy")</td>
+                                    <td class="fw-semibold small" style="color: var(--pfc-navy);">@am.Particulars</td>
+                                    <td class="small text-muted">@am.Remarks</td>
+                                    <td class="small">
+                                        <div>@am.CreatedByOfficerName</div>
+                                        <div class="text-muted" style="font-size:0.7rem;">@am.CreatedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+                                    </td>
+                                    <td class="text-end">
+                                        @if (am.DocId.HasValue)
+                                        {
+                                            <a asp-controller="Documents" asp-action="Download" asp-route-id="@am.DocId.Value"
+                                               class="btn btn-sm btn-outline-primary py-0 px-2">
+                                                <i class="bi bi-file-earmark-arrow-down me-1"></i>Download
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">No file</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- ================= TAB 5: AUDIT HISTORY TIMELINE (PIEP_AUDIT_LOGS) ================= -->
+        <div class="tab-pane fade" id="tab-audit" role="tabpanel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h3 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                        <i class="bi bi-clock-history me-2 text-primary"></i>Audit History Timeline (<code>PIEP_AUDIT_LOGS</code>)
+                    </h3>
+                    <div class="small text-muted">Immutable chronological ledger of every state transition, approval, handover, and document upload</div>
+                </div>
+                <div class="input-group input-group-sm" style="max-width: 280px;">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input type="text" id="auditTimelineFilter" class="form-control" placeholder="Filter by role, action, value..." />
+                </div>
+            </div>
+
+            @if (!Model.AuditLogs.Any())
+            {
+                <div class="text-center text-muted small py-5 border rounded-3 bg-light">
+                    No audit trail entries recorded yet for this proposal.
+                </div>
+            }
+            else
+            {
+                <div class="audit-timeline" id="auditTimelineList">
+                    @foreach (var log in Model.AuditLogs)
+                    {
+                        var actUpper = (log.ActionType ?? string.Empty).ToUpperInvariant();
+                        var nodeCls = actUpper.Contains("REJECT") || actUpper.Contains("CLARIFY")
+                            ? "node-danger"
+                            : actUpper.Contains("ACCEPT") || actUpper.Contains("SANCTION") || actUpper.Contains("ESIGN") || actUpper.Contains("APPROVED")
+                                ? "node-success"
+                                : actUpper.Contains("REVISE") || actUpper.Contains("ROUTED") || actUpper.Contains("RAISED")
+                                    ? "node-warning"
+                                    : "node-primary";
+
+                        var nodeIcon = nodeCls switch
+                        {
+                            "node-success" => "bi-check-lg",
+                            "node-danger" => "bi-exclamation-lg",
+                            "node-warning" => "bi-lightning-fill",
+                            _ => "bi-activity"
+                        };
+
+                        var searchBlob = $"{log.EntityName} {log.ActionType} {log.OldValue} {log.NewValue} {log.PerformedByName} {log.PerformedByRole}".ToLowerInvariant();
+
+                        <div class="audit-timeline-item" data-audit-search="@searchBlob">
+                            <div class="audit-node @nodeCls" title="@log.ActionType">
+                                <i class="bi @nodeIcon"></i>
+                            </div>
+                            <div class="audit-card">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="badge bg-pfc-navy">@log.ActionType</span>
+                                        <span class="badge bg-light text-dark border">@log.EntityName</span>
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                            <i class="bi bi-person-badge me-1"></i>@log.PerformedByRole
+                                        </span>
+                                    </div>
+                                    <span class="small text-muted tabular-nums">
+                                        <i class="bi bi-clock me-1"></i>@log.PerformedOn.ToLocalTime().ToString("dd MMM yyyy, hh:mm:ss tt")
+                                    </span>
+                                </div>
+
+                                <div class="audit-diff-box mb-2">
+                                    @if (!string.IsNullOrWhiteSpace(log.OldValue))
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary text-wrap text-start">@log.OldValue</span>
+                                        <i class="bi bi-arrow-right text-primary fw-bold"></i>
+                                    }
+                                    <span class="fw-semibold text-dark text-break">@log.NewValue</span>
+                                </div>
+
+                                <div class="d-flex flex-wrap justify-content-between align-items-center small text-muted" style="font-size:0.74rem;">
+                                    <span>Actor: <strong class="text-dark">@log.PerformedByName</strong> (@log.PerformedByType)</span>
+                                    <span class="font-monospace">IP: @log.IpAddress</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Raise Information Request Modal (PFC Officers) -->
+<div class="modal fade" id="raiseQueryModal" tabindex="-1" aria-labelledby="raiseQueryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white" style="background: linear-gradient(125deg, var(--pfc-navy-deep), var(--pfc-blue));">
+                <h5 class="modal-title h6 fw-bold" id="raiseQueryModalLabel">
+                    <i class="bi bi-chat-left-text-fill me-2"></i>Raise Formal Information Request (<code>PIEP_INFO_REQUEST_THREADS</code>)
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="raiseQueryForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1" for="qStageName">Stage Name <span class="text-danger">*</span></label>
+                            <select name="StageName" id="qStageName" class="form-select form-select-sm" required>
+                                <option value="FASC_SCREENING">FASC_SCREENING</option>
+                                <option value="DETAILED_APPRAISAL">DETAILED_APPRAISAL</option>
+                                <option value="MONITORING">MONITORING</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1" for="qRequestType">Request Type <span class="text-danger">*</span></label>
+                            <select name="RequestType" id="qRequestType" class="form-select form-select-sm" required>
+                                <option value="NEW_INFO">NEW_INFO</option>
+                                <option value="PENDING_INFO">PENDING_INFO</option>
+                                <option value="CLARIFICATION">CLARIFICATION</option>
+                                <option value="TRANCHE1_FEE">TRANCHE1_FEE</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1" for="qDueDate">Response Due Date</label>
+                            <input type="date" name="DueDate" id="qDueDate" class="form-control form-control-sm"
+                                   value="@DateTime.Now.AddDays(7).ToString("yyyy-MM-dd")" />
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="qSubjectLine">Subject Line <span class="text-danger">*</span></label>
+                        <input type="text" name="SubjectLine" id="qSubjectLine" class="form-control form-control-sm" required maxlength="300"
+                               placeholder="e.g., Land Acquisition Status & Financial Closure Schedule" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="qQueryText">Detailed Query / Information Requested <span class="text-danger">*</span></label>
+                        <textarea name="QueryText" id="qQueryText" class="form-control form-control-sm" rows="3" required
+                                  placeholder="Specify required certificates, financial model updates, or statutory approvals..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1" for="qRemarks">Additional Remarks (Optional)</label>
+                        <textarea name="Remarks" id="qRemarks" class="form-control form-control-sm" rows="2" maxlength="2000"
+                                  placeholder="Enter instructions, formatting expectations, or priority remarks for the Borrower..."></textarea>
+                    </div>
+                    <div class="border rounded-3 p-2 bg-light mb-1">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label small fw-semibold mb-0">
+                                <i class="bi bi-paperclip me-1 text-primary"></i>Attach Multiple Files with Remarks (<code>QUERY_LETTER</code>)
+                            </label>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="btnAddQueryFileRow">
+                                <i class="bi bi-plus-circle me-1"></i>Add File Row
+                            </button>
+                        </div>
+                        <div id="queryFileRowsContainer" class="d-flex flex-column gap-2">
+                            <div class="row g-2 align-items-center js-query-file-row">
+                                <div class="col-md-6">
+                                    <input type="file" name="queryFiles" class="form-control form-control-sm js-qf-input" />
+                                </div>
+                                <div class="col-md-5">
+                                    <input type="text" name="queryFileRemarks" class="form-control form-control-sm js-qf-remark"
+                                           placeholder="Remarks / description for this file..." maxlength="400" />
+                                </div>
+                                <div class="col-md-1 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 js-rm-qf-row" title="Remove">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size:0.71rem;">Click <strong>Add File Row</strong> to attach multiple letters, checklists, or annexures, each with its own remarks.</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                        <i class="bi bi-send-fill me-1"></i>Issue Query &amp; Notify Borrower
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Lifecycle Vault Document Modal -->
+<div class="modal fade" id="uploadVaultModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white" style="background: linear-gradient(125deg, var(--pfc-navy-deep), var(--pfc-blue));">
+                <h5 class="modal-title h6 fw-bold">
+                    <i class="bi bi-cloud-arrow-up-fill me-2"></i>Upload to Lifecycle Document Vault
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="uploadVaultForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="vaultCategorySelect">Document Category <span class="text-danger">*</span></label>
+                        <select name="DocCategory" id="vaultCategorySelect" class="form-select form-select-sm" required>
+                            <option value="SANCTION_LETTER">SANCTION_LETTER (Authorized: Project_Officer)</option>
+                            <option value="LOAN_AGREEMENT">LOAN_AGREEMENT (Authorized: Legal_Officer)</option>
+                            <option value="TRA_AGREEMENT">TRA_AGREEMENT (Authorized: Project_Officer)</option>
+                            <option value="PROJECT_CONTRACT">PROJECT_CONTRACT (Borrower / Project / EA)</option>
+                            <option value="REVENUE_CONTRACT">REVENUE_CONTRACT (Borrower / Project / EA)</option>
+                            <option value="DISBURSEMENT">DISBURSEMENT (PFC Project / EA / HOU / ED)</option>
+                            <option value="LIE_PMA_REPORT">LIE_PMA_REPORT (Borrower / Project / EA)</option>
+                            <option value="LFA_REPORT">LFA_REPORT (Borrower / Project / EA)</option>
+                        </select>
+                    </div>
+                    <div id="vaultRbacHint" class="alert alert-info small py-1 px-2 mb-2">
+                        Active Demo Role: <strong>@u.RoleKey</strong>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="vaultPeriodRef">Period / Reference</label>
+                        <input type="text" name="PeriodOrRef" id="vaultPeriodRef" class="form-control form-control-sm" maxlength="100"
+                               placeholder="e.g., Q1 2025, Disb 1, Contract #2" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="vaultRemarks">Remarks</label>
+                        <textarea name="Remarks" id="vaultRemarks" class="form-control form-control-sm" rows="2" maxlength="500"
+                                  placeholder="Key summary or execution date..."></textarea>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold mb-1" for="vaultFileInput">Select File (up to 200 MB) <span class="text-danger">*</span></label>
+                        <input type="file" name="file" id="vaultFileInput" class="form-control form-control-sm" required />
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                        <i class="bi bi-upload me-1"></i>Upload Document
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Record Amendment Modal (PIEP_AMENDMENT_RECORDS) -->
+<div class="modal fade" id="addAmendmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white" style="background: linear-gradient(125deg, var(--pfc-navy-deep), var(--pfc-blue));">
+                <h5 class="modal-title h6 fw-bold">
+                    <i class="bi bi-journal-plus me-2"></i>Record Sanction / Loan Amendment
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="addAmendmentForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="amendDate">Amendment Date <span class="text-danger">*</span></label>
+                        <input type="date" name="AmendmentDate" id="amendDate" class="form-control form-control-sm" required
+                               value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="amendParticulars">Particulars <span class="text-danger">*</span></label>
+                        <input type="text" name="Particulars" id="amendParticulars" class="form-control form-control-sm" required maxlength="500"
+                               placeholder="e.g., Modification of Interest Reset Clause & SCOD Extension" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="amendRemarks">Remarks</label>
+                        <textarea name="Remarks" id="amendRemarks" class="form-control form-control-sm" rows="2" maxlength="1000"
+                                  placeholder="Competent authority approval reference..."></textarea>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold mb-1" for="amendLetterFile">Attached Amendment Letter (Optional PDF)</label>
+                        <input type="file" name="letterFile" id="amendLetterFile" class="form-control form-control-sm" />
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Save to Amendments Register
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Officer Handover Modal inside Proposal Workspace (SP_TRANSFER_OFFICER_RIGHTS) -->
+<div class="modal fade" id="workspaceHandoverModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white" style="background: linear-gradient(125deg, var(--pfc-navy-deep), var(--pfc-blue));">
+                <h5 class="modal-title h6 fw-bold">
+                    <i class="bi bi-arrow-left-right me-2"></i>Officer Transfer &amp; Handover (<code>SP_TRANSFER_OFFICER_RIGHTS</code>)
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="wsHandoverForm">
+                @{
+                    var curProj = p.OfficerAssignments.FirstOrDefault(a => a.IsCurrentOwner && a.AssignedRole == AssignedOfficerRole.PROJECT_OFFICER);
+                    var curEa = p.OfficerAssignments.FirstOrDefault(a => a.IsCurrentOwner && a.AssignedRole == AssignedOfficerRole.EA_OFFICER);
+                }
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="wsHoRole">Ownership Role to Transfer <span class="text-danger">*</span></label>
+                        <select id="wsHoRole" class="form-select form-select-sm" required>
+                            <option value="PROJECT_OFFICER" data-old-id="@(curProj?.OfficerId ?? 0)" data-old-name="@(curProj?.OfficerName ?? "Unassigned")">
+                                PROJECT_OFFICER (Current: @(curProj?.OfficerName ?? "Unassigned"))
+                            </option>
+                            <option value="EA_OFFICER" data-old-id="@(curEa?.OfficerId ?? 0)" data-old-name="@(curEa?.OfficerName ?? "Unassigned")">
+                                EA_OFFICER (Current: @(curEa?.OfficerName ?? "Unassigned"))
+                            </option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="wsHoNewOfficer">Incoming PFC Officer <span class="text-danger">*</span></label>
+                        <select id="wsHoNewOfficer" class="form-select form-select-sm" required>
+                            @foreach (var off in Model.AllOfficers.Where(o => o.IsActive))
+                            {
+                                <option value="@off.OfficerId">@off.FullName (@off.EmpCode &middot; @off.UnitName Unit)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold mb-1" for="wsHoRemarks">Handover Remarks <span class="text-danger">*</span></label>
+                        <textarea id="wsHoRemarks" class="form-control form-control-sm" rows="3" required maxlength="500"
+                                  placeholder="Reason for transfer and dossier handover summary..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Execute Handover
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Floating WhatsApp-Style SignalR Chat FAB -->
+<button type="button" class="chat-fab-btn d-print-none" id="openChatFab"
+        data-bs-toggle="offcanvas" data-bs-target="#proposalChatDrawer" aria-controls="proposalChatDrawer">
+    <i class="bi bi-whatsapp fs-5"></i>
+    <span>Instant Chat</span>
+    <span class="badge rounded-pill bg-warning text-dark" id="chatFabCount">@Model.ChatMessages.Count</span>
+</button>
+
+<!-- Slide-Out SignalR Instant Communication Drawer -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="proposalChatDrawer" aria-labelledby="proposalChatDrawerLabel" style="width: 470px; max-width: 96vw;">
+    <div class="offcanvas-header text-white py-3" style="background: linear-gradient(125deg, #075E54, #0B2545);">
+        <div class="min-w-0">
+            <h5 class="offcanvas-title h6 fw-bold mb-0 d-flex align-items-center gap-2" id="proposalChatDrawerLabel">
+                <i class="bi bi-chat-dots-fill text-warning"></i>
+                <span class="text-truncate">@propRef &middot; Instant Chat</span>
+            </h5>
+            <div class="small text-white-50 d-flex align-items-center gap-2" style="font-size:0.72rem;">
+                <span id="signalrStatusDot"><i class="bi bi-circle-fill text-warning me-1" style="font-size:0.55rem;"></i>Connecting SignalR...</span>
+                <span>&middot;</span>
+                <a href="#" id="exportTranscriptLink" target="_blank" class="text-warning text-decoration-none fw-semibold">
+                    <i class="bi bi-printer me-1"></i>Export Transcript (Print/PDF)
+                </a>
+            </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+
+    <!-- Dual Tabs (INTERNAL_PFC strictly omitted server-side for Borrower roles) -->
+    <div class="bg-white border-bottom px-2 pt-2 d-flex gap-1">
+        <button type="button" class="btn btn-sm btn-success flex-fill fw-semibold js-chat-tab" data-channel="BORROWER_PFC">
+            <i class="bi bi-people-fill me-1"></i>Borrower–PFC Chat
+        </button>
+        @if (u.IsPfcInternal)
+        {
+            <button type="button" class="btn btn-sm btn-outline-primary flex-fill fw-semibold js-chat-tab" data-channel="INTERNAL_PFC">
+                <i class="bi bi-shield-lock-fill me-1"></i>Internal PFC Notes
+            </button>
+        }
+    </div>
+
+    <!-- Messages Canvas -->
+    <div class="chat-canvas" id="chatMessagesCanvas">
+        <div class="text-center text-muted small py-5">Open chat to load messages...</div>
+    </div>
+
+    <!-- Pending Attachment Preview Strip -->
+    <div id="chatAttachmentPreview" class="px-3 py-1 bg-info-subtle border-top small d-none d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-paperclip me-1"></i><strong id="chatAttachmentName"></strong></span>
+        <button type="button" class="btn btn-link btn-sm text-danger p-0" id="clearChatAttachmentBtn"><i class="bi bi-x-lg"></i></button>
+    </div>
+
+    <!-- Chat Composer -->
+    <div class="p-2 bg-white border-top">
+        <form id="chatComposerForm" class="d-flex align-items-center gap-2">
+            <input type="file" id="chatFileInput" class="d-none" />
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="chatAttachBtn" title="Attach file (CHAT_ATTACHMENT)">
+                <i class="bi bi-paperclip"></i>
+            </button>
+            <input type="text" id="chatMessageInput" class="form-control form-control-sm"
+                   placeholder="Type a message..." autocomplete="off" />
+            <button type="submit" class="btn btn-sm btn-success px-3 fw-semibold" title="Send">
+                <i class="bi bi-send-fill"></i>
+            </button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@@8.0.7/dist/browser/signalr.min.js"></script>
+    <script>
+        (function () {
+            "use strict";
+
+            const proposalId = @p.ProposalId;
+            const isPfcInternal = @(u.IsPfcInternal ? "true" : "false");
+            const currentActorId = @u.ActorId;
+            const currentRoleKey = "@u.RoleKey";
+            const csrfToken = document.querySelector('#workspaceCsrfForm input[name="__RequestVerificationToken"]').value;
+
+            function escapeHtml(str) {
+                const div = document.createElement("div");
+                div.textContent = str || "";
+                return div.innerHTML;
+            }
+
+            function showBanner(msg, type) {
+                const el = document.getElementById("workspaceAlert");
+                el.className = `alert alert-${type} small py-2 mb-3`;
+                el.innerHTML = `<i class="bi bi-${type === "success" ? "check-circle-fill" : "exclamation-triangle-fill"} me-2"></i>${escapeHtml(msg)}`;
+                el.classList.remove("d-none");
+                if (window.piepShowToast) window.piepShowToast(escapeHtml(msg), type);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+
+            function reloadOnTab(tabHash, toastMsg) {
+                if (toastMsg && window.piepQueueToast) {
+                    window.piepQueueToast(toastMsg, "success");
+                }
+                window.location.hash = tabHash;
+                window.location.reload();
+            }
+
+            // Audit History Timeline live filter
+            const auditFilterInput = document.getElementById("auditTimelineFilter");
+            if (auditFilterInput) {
+                auditFilterInput.addEventListener("input", function () {
+                    const q = this.value.trim().toLowerCase();
+                    document.querySelectorAll("#auditTimelineList .audit-timeline-item").forEach(item => {
+                        const blob = item.getAttribute("data-audit-search") || "";
+                        item.style.display = (!q || blob.includes(q)) ? "" : "none";
+                    });
+                });
+            }
+
+            // Activate tab from URL hash
+            function activateHashTab() {
+                const hash = window.location.hash;
+                if (hash) {
+                    const trigger = document.querySelector(`#proposalWorkspaceTabs button[data-bs-target="${hash}"]`);
+                    if (trigger) bootstrap.Tab.getOrCreateInstance(trigger).show();
+                }
+            }
+            activateHashTab();
+            window.addEventListener("hashchange", activateHashTab);
+
+            document.querySelectorAll('#proposalWorkspaceTabs button[data-bs-toggle="tab"]').forEach(btn => {
+                btn.addEventListener("shown.bs.tab", function () {
+                    history.replaceState(null, "", this.getAttribute("data-bs-target"));
+                });
+            });
+
+            // 1. Advance Stage
+            const stageForm = document.getElementById("advanceStageForm");
+            if (stageForm) {
+                stageForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const resp = await fetch("/Proposals/AdvanceStage", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                        body: JSON.stringify({
+                            proposalId,
+                            targetStage: document.getElementById("targetStageSelect").value,
+                            remarks: document.getElementById("stageRemarks").value
+                        })
+                    });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) { showBanner(data.message || "Failed to update stage.", "danger"); return; }
+                    reloadOnTab("#tab-overview", data.message || "Proposal stage updated.");
+                });
+            }
+
+            // 2. Officer Marking
+            const assignForm = document.getElementById("assignOfficerForm");
+            if (assignForm) {
+                assignForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const resp = await fetch("/Proposals/AssignOfficer", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                        body: JSON.stringify({
+                            proposalId,
+                            assignedRole: document.getElementById("assignRoleSelect").value,
+                            officerId: parseInt(document.getElementById("assignOfficerSelect").value, 10),
+                            handoverRemarks: document.getElementById("assignRemarks").value
+                        })
+                    });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) { showBanner(data.message || "Failed to assign officer.", "danger"); return; }
+                    reloadOnTab("#tab-dualunit", data.message || "Officer marked successfully.");
+                });
+            }
+
+            // 2b. Officer Handover Modal (SP_TRANSFER_OFFICER_RIGHTS)
+            const wsHandoverForm = document.getElementById("wsHandoverForm");
+            if (wsHandoverForm) {
+                wsHandoverForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const roleSelect = document.getElementById("wsHoRole");
+                    const selectedOpt = roleSelect.options[roleSelect.selectedIndex];
+                    const payload = {
+                        proposalId,
+                        assignedRole: roleSelect.value,
+                        oldOfficerId: parseInt(selectedOpt.getAttribute("data-old-id") || "0", 10),
+                        newOfficerId: parseInt(document.getElementById("wsHoNewOfficer").value, 10),
+                        handoverRemarks: document.getElementById("wsHoRemarks").value.trim()
+                    };
+                    const resp = await fetch("/Proposals/TransferOfficer", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) {
+                        bootstrap.Modal.getInstance(document.getElementById("workspaceHandoverModal"))?.hide();
+                        showBanner(data.message || "Officer handover failed.", "danger");
+                        return;
+                    }
+                    reloadOnTab("#tab-dualunit", data.message || "Officer handover completed.");
+                });
+            }
+
+            // 3. Dual-Unit Gate
+            document.querySelectorAll(".js-submit-review-btn").forEach(btn => {
+                btn.addEventListener("click", async function () {
+                    const form = this.closest(".js-unit-review-form");
+                    const unitType = form.getAttribute("data-unit");
+                    const reviewStatus = this.getAttribute("data-status");
+                    const remarks = form.querySelector(".js-review-remarks").value.trim();
+                    if (!remarks) { showBanner(`Please enter remarks before submitting ${unitType} decision.`, "warning"); return; }
+
+                    const resp = await fetch("/Proposals/SubmitUnitReview", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                        body: JSON.stringify({ proposalId, unitType, reviewStatus, remarks })
+                    });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) { showBanner(data.message || "Dual-unit review failed.", "danger"); return; }
+                    reloadOnTab("#tab-dualunit", data.message || "Dual-unit review recorded.");
+                });
+            });
+
+            // 4. Raise Query (with Multiple Files + Per-File Remarks)
+            const qfContainer = document.getElementById("queryFileRowsContainer");
+            const btnAddQf = document.getElementById("btnAddQueryFileRow");
+            if (btnAddQf && qfContainer) {
+                btnAddQf.addEventListener("click", function () {
+                    const row = document.createElement("div");
+                    row.className = "row g-2 align-items-center js-query-file-row";
+                    row.innerHTML = `
+                        <div class="col-md-6"><input type="file" name="queryFiles" class="form-control form-control-sm js-qf-input" /></div>
+                        <div class="col-md-5"><input type="text" name="queryFileRemarks" class="form-control form-control-sm js-qf-remark" placeholder="Remarks / description for this file..." maxlength="400" /></div>
+                        <div class="col-md-1 text-end"><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 js-rm-qf-row" title="Remove"><i class="bi bi-x-lg"></i></button></div>`;
+                    qfContainer.appendChild(row);
+                });
+
+                qfContainer.addEventListener("click", function (e) {
+                    const rm = e.target.closest(".js-rm-qf-row");
+                    if (!rm) return;
+                    if (qfContainer.querySelectorAll(".js-query-file-row").length <= 1) {
+                        const row = rm.closest(".js-query-file-row");
+                        row.querySelector(".js-qf-input").value = "";
+                        row.querySelector(".js-qf-remark").value = "";
+                        return;
+                    }
+                    rm.closest(".js-query-file-row").remove();
+                });
+            }
+
+            const raiseQueryForm = document.getElementById("raiseQueryForm");
+            if (raiseQueryForm) {
+                raiseQueryForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const fd = new FormData();
+                    fd.append("ProposalId", proposalId);
+                    fd.append("StageName", document.getElementById("qStageName").value);
+                    fd.append("RequestType", document.getElementById("qRequestType").value);
+                    fd.append("DueDate", document.getElementById("qDueDate").value);
+                    fd.append("SubjectLine", document.getElementById("qSubjectLine").value);
+                    fd.append("QueryText", document.getElementById("qQueryText").value);
+                    fd.append("Remarks", document.getElementById("qRemarks").value);
+
+                    // Append only populated file rows so queryFiles & queryFileRemarks stay 1:1 aligned
+                    document.querySelectorAll("#queryFileRowsContainer .js-query-file-row").forEach(row => {
+                        const inp = row.querySelector(".js-qf-input");
+                        const rem = row.querySelector(".js-qf-remark")?.value || "";
+                        if (inp && inp.files && inp.files.length > 0) {
+                            for (const file of inp.files) {
+                                fd.append("queryFiles", file);
+                                fd.append("queryFileRemarks", rem);
+                            }
+                        }
+                    });
+
+                    const resp = await fetch("/Queries/Raise", { method: "POST", headers: { "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" }, body: fd });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) { showBanner(data.message || "Failed to raise query.", "danger"); return; }
+                    reloadOnTab("#tab-queries", data.message || "Information Request raised.");
+                });
+            }
+
+            // 5. Maker Draft
+            document.querySelectorAll(".js-maker-submit-btn").forEach(btn => {
+                btn.addEventListener("click", async function () {
+                    const form = this.closest(".js-maker-draft-form");
+                    const threadId = form.getAttribute("data-thread-id");
+                    const sendToChecker = this.getAttribute("data-send-checker") === "true";
+                    const remarksEl = form.querySelector('textarea[name="ResponseRemarks"]');
+                    if (!remarksEl.value.trim()) { showBanner("Please enter Response Remarks.", "warning"); return; }
+
+                    const fd = new FormData(form);
+                    fd.append("ProposalId", proposalId);
+                    fd.append("ThreadId", threadId);
+                    fd.append("SendToChecker", sendToChecker ? "true" : "false");
+
+                    const resp = await fetch("/Queries/MakerDraft", { method: "POST", headers: { "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" }, body: fd });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) { showBanner(data.message || "Maker batch failed.", "danger"); return; }
+                    reloadOnTab("#tab-queries", data.message || "Maker batch saved.");
+                });
+            });
+
+            // 6. Checker Sign
+            document.querySelectorAll(".js-checker-sign-btn").forEach(btn => {
+                btn.addEventListener("click", async function () {
+                    const threadId = parseInt(this.getAttribute("data-thread-id"), 10);
+                    const batchId = parseInt(this.getAttribute("data-batch-id"), 10);
+                    const noteEl = this.parentElement.querySelector(".js-checker-note");
+                    const resp = await fetch("/Queries/CheckerSign", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                        body: JSON.stringify({ proposalId, threadId, batchId, checkerRemarks: noteEl ? noteEl.value : "" })
+                    });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) { showBanner(data.message || "Checker e-Sign failed.", "danger"); return; }
+                    reloadOnTab("#tab-queries", data.message || "Batch digitally signed and submitted to PFC.");
+                });
+            });
+
+            // 7. Officer Review
+            document.querySelectorAll(".js-officer-review-btn").forEach(btn => {
+                btn.addEventListener("click", async function () {
+                    const threadId = parseInt(this.getAttribute("data-thread-id"), 10);
+                    const batchId = parseInt(this.getAttribute("data-batch-id"), 10);
+                    const acceptAndLog = this.getAttribute("data-accept") === "true";
+                    const remarksEl = this.closest(".border").querySelector(".js-officer-remarks");
+                    const officerRemarks = remarksEl.value.trim();
+                    if (!officerRemarks) { showBanner("Please enter Officer Review Remarks.", "warning"); return; }
+
+                    const resp = await fetch("/Queries/OfficerReview", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                        body: JSON.stringify({ proposalId, threadId, batchId, acceptAndLog, officerRemarks })
+                    });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) { showBanner(data.message || "Officer review failed.", "danger"); return; }
+                    reloadOnTab("#tab-queries", data.message || "Officer review recorded.");
+                });
+            });
+
+            // 8. Document Vault Category Filter & Upload + Amendments Register
+            document.querySelectorAll("#vaultCategoryPills .vault-filter-pill").forEach(pill => {
+                pill.addEventListener("click", function () {
+                    document.querySelectorAll("#vaultCategoryPills .vault-filter-pill").forEach(p => p.classList.remove("active"));
+                    this.classList.add("active");
+                    const cat = this.getAttribute("data-cat");
+                    document.querySelectorAll("#vaultDocumentsTable tbody tr").forEach(tr => {
+                        if (cat === "ALL") { tr.style.display = ""; }
+                        else if (cat === "OTHER_GROUP") { tr.style.display = tr.getAttribute("data-is-core") === "N" ? "" : "none"; }
+                        else { tr.style.display = tr.getAttribute("data-doc-cat") === cat ? "" : "none"; }
+                    });
+                });
+            });
+
+            const uploadVaultForm = document.getElementById("uploadVaultForm");
+            if (uploadVaultForm) {
+                uploadVaultForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const fd = new FormData(uploadVaultForm);
+                    fd.append("ProposalId", proposalId);
+                    const resp = await fetch("/Documents/UploadVault", { method: "POST", headers: { "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" }, body: fd });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) {
+                        bootstrap.Modal.getInstance(document.getElementById("uploadVaultModal"))?.hide();
+                        showBanner(data.message || "Document upload denied or failed.", "danger");
+                        return;
+                    }
+                    reloadOnTab("#tab-documents", data.message || "Document uploaded to Lifecycle Vault.");
+                });
+            }
+
+            const addAmendmentForm = document.getElementById("addAmendmentForm");
+            if (addAmendmentForm) {
+                addAmendmentForm.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const fd = new FormData(addAmendmentForm);
+                    fd.append("ProposalId", proposalId);
+                    const resp = await fetch("/Documents/AddAmendment", { method: "POST", headers: { "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" }, body: fd });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) {
+                        bootstrap.Modal.getInstance(document.getElementById("addAmendmentModal"))?.hide();
+                        showBanner(data.message || "Failed to record amendment.", "danger");
+                        return;
+                    }
+                    reloadOnTab("#tab-documents", data.message || "Amendment recorded.");
+                });
+            }
+
+            // ================= 9. WHATSAPP-STYLE SIGNALR INSTANT CHAT =================
+            const chatDrawerEl = document.getElementById("proposalChatDrawer");
+            const chatCanvas = document.getElementById("chatMessagesCanvas");
+            const chatInput = document.getElementById("chatMessageInput");
+            const chatComposer = document.getElementById("chatComposerForm");
+            const chatFileInput = document.getElementById("chatFileInput");
+            const chatAttachBtn = document.getElementById("chatAttachBtn");
+            const attachPreview = document.getElementById("chatAttachmentPreview");
+            const attachNameEl = document.getElementById("chatAttachmentName");
+            const clearAttachBtn = document.getElementById("clearChatAttachmentBtn");
+            const transcriptLink = document.getElementById("exportTranscriptLink");
+            const statusDot = document.getElementById("signalrStatusDot");
+
+            let activeChannel = "BORROWER_PFC";
+            let hubConnection = null;
+            let signalrReady = false;
+            let stagedAttachment = null; // { docId, originalFileName }
+            let renderedMessageIds = new Set();
+
+            function updateTranscriptHref() {
+                if (transcriptLink) {
+                    transcriptLink.href = `/Chat/Transcript?proposalId=${proposalId}&channel=${activeChannel}`;
+                }
+            }
+
+            function formatTime(isoStr) {
+                const d = new Date(isoStr);
+                return isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            }
+
+            function normalizeChannel(val) {
+                if (val === 0 || val === "0" || val === "BORROWER_PFC") return "BORROWER_PFC";
+                if (val === 1 || val === "1" || val === "INTERNAL_PFC") return "INTERNAL_PFC";
+                return String(val || "");
+            }
+
+            function normalizeSenderType(val) {
+                if (val === 0 || val === "0" || val === "BORROWER") return "BORROWER";
+                if (val === 1 || val === "1" || val === "PFC_OFFICER") return "PFC_OFFICER";
+                return String(val || "SYSTEM");
+            }
+
+            function isMyMessage(m) {
+                const myType = isPfcInternal ? "PFC_OFFICER" : "BORROWER";
+                return normalizeSenderType(m.senderType) === myType && m.senderId === currentActorId;
+            }
+
+            function buildBubbleHtml(m) {
+                const mine = isMyMessage(m);
+                const bubbleCls = mine
+                    ? (activeChannel === "INTERNAL_PFC" ? "chat-bubble-internal-mine" : "chat-bubble-mine")
+                    : "chat-bubble-theirs";
+
+                const readList = m.readBy || [];
+                const isRead = readList.length > 0;
+                const readTooltip = isRead ? `Read by: ${readList.map(r => r.readerName).join(", ")}` : "Delivered";
+                const ticksHtml = mine
+                    ? `<span class="${isRead ? "chat-ticks-read" : "chat-ticks-sent"}" data-msg-ticks="${m.messageId}" title="${escapeHtml(readTooltip)}"><i class="bi bi-check2-all"></i></span>`
+                    : "";
+
+                const attachHtml = m.attachmentDocId
+                    ? `<div class="mt-1"><a href="/Documents/Download/${m.attachmentDocId}" class="badge bg-white text-primary border text-decoration-none py-1 px-2"><i class="bi bi-paperclip me-1"></i>${escapeHtml(m.attachmentFileName || "Attachment")}</a></div>`
+                    : "";
+
+                const linkedHtml = m.linkedThreadId
+                    ? `<div class="mt-1"><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size:0.68rem;"><i class="bi bi-arrow-up-right-circle me-1"></i>Formal Query #${m.linkedThreadId}</span></div>`
+                    : "";
+
+                const promoteBtn = (isPfcInternal && !m.linkedThreadId)
+                    ? `<button type="button" class="btn btn-link btn-sm p-0 text-decoration-none js-promote-chat" data-msg-id="${m.messageId}" style="font-size:0.68rem;" title="Promote to Formal Query"><i class="bi bi-arrow-up-right-square me-1"></i>Promote to Query</button>`
+                    : "";
+
+                return `
+                    <div class="chat-bubble ${bubbleCls}" data-message-id="${m.messageId}">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="fw-bold" style="font-size:0.74rem; color: var(--pfc-navy);">${escapeHtml(m.senderName)}</span>
+                            <span class="badge bg-light text-secondary border" style="font-size:0.63rem;">${escapeHtml(m.senderRole)}</span>
+                        </div>
+                        <div style="white-space: pre-line;">${escapeHtml(m.messageText)}</div>
+                        ${attachHtml}
+                        ${linkedHtml}
+                        <div class="chat-meta">
+                            <div>${promoteBtn}</div>
+                            <div class="d-flex align-items-center gap-1">
+                                <span>${formatTime(m.sentOn)}</span>
+                                ${ticksHtml}
+                            </div>
+                        </div>
+                    </div>`;
+            }
+
+            function appendMessage(m, incrementBadge) {
+                if (!m) return;
+                if (normalizeChannel(m.channelType) !== activeChannel) return;
+                if (renderedMessageIds.has(m.messageId)) return;
+                renderedMessageIds.add(m.messageId);
+
+                const emptyNote = chatCanvas.querySelector(".js-chat-empty");
+                if (emptyNote) emptyNote.remove();
+
+                chatCanvas.insertAdjacentHTML("beforeend", buildBubbleHtml(m));
+                chatCanvas.scrollTop = chatCanvas.scrollHeight;
+
+                if (incrementBadge) {
+                    const fabCount = document.getElementById("chatFabCount");
+                    if (fabCount) {
+                        const cur = parseInt(fabCount.textContent || "0", 10);
+                        fabCount.textContent = cur + 1;
+                    }
+                }
+            }
+
+            async function loadChannelHistory() {
+                updateTranscriptHref();
+                chatCanvas.className = `chat-canvas ${activeChannel === "INTERNAL_PFC" ? "internal-mode" : ""}`;
+                chatCanvas.innerHTML = `<div class="text-center text-muted small py-5"><div class="spinner-border spinner-border-sm me-2"></div>Loading ${activeChannel}...</div>`;
+                renderedMessageIds.clear();
+
+                const resp = await fetch(`/Chat/History?proposalId=${proposalId}&channel=${activeChannel}`);
+                if (!resp.ok) {
+                    chatCanvas.innerHTML = `<div class="alert alert-danger small m-3">Access denied or failed to load channel.</div>`;
+                    return;
+                }
+                const data = await resp.json();
+                chatCanvas.innerHTML = "";
+
+                if (!data.messages || data.messages.length === 0) {
+                    chatCanvas.innerHTML = `<div class="text-center text-muted small py-5 js-chat-empty"><i class="bi bi-chat-square-dots fs-2 d-block mb-2 opacity-50"></i>No messages in <strong>${activeChannel}</strong> yet. Start the conversation below.</div>`;
+                    return;
+                }
+
+                data.messages.forEach(appendMessage);
+            }
+
+            async function ensureSignalRConnected() {
+                if (typeof signalR === "undefined") {
+                    statusDot.innerHTML = `<i class="bi bi-circle-fill text-info me-1" style="font-size:0.55rem;"></i>Live REST Mode`;
+                    return;
+                }
+                if (!hubConnection) {
+                    hubConnection = new signalR.HubConnectionBuilder()
+                        .withUrl("/hubs/proposalChat")
+                        .withAutomaticReconnect()
+                        .build();
+
+                    hubConnection.on("ReceiveMessage", function (msg) {
+                        appendMessage(msg, true);
+                        if (normalizeChannel(msg.channelType) === activeChannel && !isMyMessage(msg) && signalrReady) {
+                            hubConnection.invoke("MarkChannelRead", proposalId, activeChannel).catch(() => {});
+                        }
+                    });
+
+                    hubConnection.on("MessagesRead", function (payload) {
+                        if (payload.channelType !== activeChannel) return;
+                        (payload.messageIds || []).forEach(id => {
+                            const tickEl = chatCanvas.querySelector(`[data-msg-ticks="${id}"]`);
+                            if (tickEl) {
+                                tickEl.className = "chat-ticks-read";
+                                tickEl.title = `Read by: ${payload.readerName}`;
+                            }
+                        });
+                    });
+
+                    try {
+                        await hubConnection.start();
+                        signalrReady = true;
+                        statusDot.innerHTML = `<i class="bi bi-circle-fill text-success me-1" style="font-size:0.55rem;"></i>SignalR Live`;
+                    } catch {
+                        signalrReady = false;
+                        statusDot.innerHTML = `<i class="bi bi-circle-fill text-info me-1" style="font-size:0.55rem;"></i>REST Fallback`;
+                    }
+                }
+                if (signalrReady) {
+                    await hubConnection.invoke("JoinProposalRoom", proposalId, activeChannel).catch(() => {});
+                    await hubConnection.invoke("MarkChannelRead", proposalId, activeChannel).catch(() => {});
+                }
+            }
+
+            if (chatDrawerEl) {
+                chatDrawerEl.addEventListener("show.bs.offcanvas", async function () {
+                    await loadChannelHistory();
+                    await ensureSignalRConnected();
+                });
+            }
+
+            // Switch Chat Channel Tabs
+            document.querySelectorAll(".js-chat-tab").forEach(tabBtn => {
+                tabBtn.addEventListener("click", async function () {
+                    const nextChannel = this.getAttribute("data-channel");
+                    if (nextChannel === activeChannel) return;
+
+                    if (signalrReady && hubConnection) {
+                        await hubConnection.invoke("LeaveProposalRoom", proposalId, activeChannel).catch(() => {});
+                    }
+
+                    activeChannel = nextChannel;
+                    document.querySelectorAll(".js-chat-tab").forEach(b => {
+                        const isSel = b.getAttribute("data-channel") === activeChannel;
+                        if (b.getAttribute("data-channel") === "BORROWER_PFC") {
+                            b.className = `btn btn-sm ${isSel ? "btn-success" : "btn-outline-success"} flex-fill fw-semibold js-chat-tab`;
+                        } else {
+                            b.className = `btn btn-sm ${isSel ? "btn-primary" : "btn-outline-primary"} flex-fill fw-semibold js-chat-tab`;
+                        }
+                    });
+
+                    await loadChannelHistory();
+                    if (signalrReady && hubConnection) {
+                        await hubConnection.invoke("JoinProposalRoom", proposalId, activeChannel).catch(() => {});
+                        await hubConnection.invoke("MarkChannelRead", proposalId, activeChannel).catch(() => {});
+                    }
+                });
+            });
+
+            // Inline Chat Attachment Upload (CHAT_ATTACHMENT)
+            chatAttachBtn.addEventListener("click", () => chatFileInput.click());
+            clearAttachBtn.addEventListener("click", () => {
+                stagedAttachment = null;
+                chatFileInput.value = "";
+                attachPreview.classList.add("d-none");
+            });
+
+            chatFileInput.addEventListener("change", async function () {
+                if (!this.files || !this.files.length) return;
+                const fd = new FormData();
+                fd.append("proposalId", proposalId);
+                fd.append("channelType", activeChannel);
+                fd.append("file", this.files[0]);
+
+                const resp = await fetch("/Chat/UploadAttachment", { method: "POST", headers: { "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" }, body: fd });
+                const data = await window.piepParseJson(resp);
+                if (!resp.ok || !data.success) {
+                    window.piepShowToast?.(escapeHtml(data.message || "Attachment upload failed"), "danger");
+                    return;
+                }
+                stagedAttachment = { docId: data.docId, originalFileName: data.originalFileName };
+                attachNameEl.textContent = data.originalFileName;
+                attachPreview.classList.remove("d-none");
+                window.piepShowToast?.(`File <strong>${escapeHtml(data.originalFileName)}</strong> attached and ready to send.`, "info");
+            });
+
+            // Send Chat Message (SignalR primary, REST fallback)
+            chatComposer.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const text = chatInput.value.trim();
+                if (!text && !stagedAttachment) return;
+
+                const docId = stagedAttachment ? stagedAttachment.docId : null;
+                const fileName = stagedAttachment ? stagedAttachment.originalFileName : null;
+
+                chatInput.value = "";
+                stagedAttachment = null;
+                chatFileInput.value = "";
+                attachPreview.classList.add("d-none");
+
+                if (signalrReady && hubConnection) {
+                    try {
+                        const savedMsg = await hubConnection.invoke("SendMessage", proposalId, activeChannel, text, docId, fileName);
+                        if (savedMsg) appendMessage(savedMsg, true);
+                        return;
+                    } catch (err) {
+                        console.warn("SignalR SendMessage fallback to REST:", err);
+                    }
+                }
+
+                const resp = await fetch("/Chat/Send", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                    body: JSON.stringify({
+                        proposalId,
+                        channelType: activeChannel,
+                        messageText: text || `Shared attachment: ${fileName}`,
+                        attachmentDocId: docId,
+                        attachmentFileName: fileName
+                    })
+                });
+                const data = await window.piepParseJson(resp);
+                if (resp.ok && data.success && data.message) {
+                    appendMessage(data.message, true);
+                } else {
+                    window.piepShowToast?.(escapeHtml(data.message || "Unable to send message."), "danger");
+                }
+            });
+
+            // Promote Chat Message to Formal Query
+            chatCanvas.addEventListener("click", async function (e) {
+                const btn = e.target.closest(".js-promote-chat");
+                if (!btn) return;
+
+                const messageId = parseInt(btn.getAttribute("data-msg-id"), 10);
+                btn.disabled = true;
+                btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span>`;
+
+                const resp = await fetch("/Chat/PromoteToQuery", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                    body: JSON.stringify({
+                        proposalId,
+                        messageId,
+                        stageName: "FASC_SCREENING",
+                        requestType: "CLARIFICATION"
+                    })
+                });
+                const data = await window.piepParseJson(resp);
+                if (!resp.ok || !data.success) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="bi bi-arrow-up-right-square me-1"></i>Promote to Query`;
+                    window.piepShowToast?.(escapeHtml(data.message || "Promotion failed"), "danger");
+                    return;
+                }
+
+                window.piepShowToast?.(`<strong>Promoted!</strong> ${escapeHtml(data.message)}`, "success");
+                if (window.piepRefreshEmailBadge) window.piepRefreshEmailBadge();
+                await loadChannelHistory();
+            });
+        })();
+    </script>
+}

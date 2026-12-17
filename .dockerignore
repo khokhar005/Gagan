@@ -1,0 +1,28 @@
+# Git & IDE metadata
+.git
+.gitignore
+.vs
+.vscode
+*.user
+*.suo
+
+# Build artifacts
+bin/
+obj/
+**/bin/
+**/obj/
+
+# Logs, Oracle reference scripts & local runtime uploads
+Logs/
+**/Logs/
+*.log
+Database/
+App_Data/Uploads/
+**/App_Data/Uploads/
+PIEP.Web/App_Data/Uploads/
+PIEP.Web/App_Data/*.tmp
+
+# Local scratch / docs
+*.tmp
+Thumbs.db
+.DS_Store

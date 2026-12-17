@@ -1,0 +1,481 @@
+@model OnboardingViewModel
+@{
+    ViewData["Title"] = "Borrower Onboarding & Sub-Delegation";
+    ViewData["PageHeading"] = "Borrower Onboarding & Sub-Delegation";
+    var selected = Model.SelectedCompany;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h5 fw-bold mb-0" style="color: var(--pfc-navy);">
+            <i class="bi bi-building-check me-2 text-primary"></i>Borrower Entity Profile &amp; Officials Sub-Delegation
+        </h2>
+        <div class="small text-muted">
+            Maps to <code>PIEP_BORROWER_COMPANIES</code> &amp; <code>PIEP_BORROWER_USERS</code> (stored in <code>/App_Data/borrowers.json</code>)
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <select id="companySelector" class="form-select form-select-sm" style="min-width: 300px;">
+            @foreach (var c in Model.Companies)
+            {
+                <option value="@c.CompanyId" selected="@(selected?.CompanyId == c.CompanyId)">
+                    @c.CompanyName (@c.StateName)
+                </option>
+            }
+        </select>
+        <button type="button" class="btn btn-sm btn-primary text-nowrap" id="btnNewCompany">
+            <i class="bi bi-plus-circle me-1"></i>Onboard New Company
+        </button>
+    </div>
+</div>
+
+<!-- Anti-forgery token for all AJAX calls on this page -->
+<form id="onboardingCsrfForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+<div id="onboardingAlert" class="alert d-none small py-2 mb-3" role="alert"></div>
+
+<div class="row g-4">
+    <!-- Company Profile Card (PIEP_BORROWER_COMPANIES) -->
+    <div class="col-lg-5">
+        <div class="piep-card h-100">
+            <div class="piep-card-header d-flex justify-content-between align-items-center">
+                <div class="fw-bold" style="color: var(--pfc-navy);">
+                    <i class="bi bi-bank me-2 text-primary"></i><span id="companyCardTitle">Company Profile</span>
+                </div>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="companyIdBadge">
+                    @(selected is not null ? $"COMP-#{selected.CompanyId:D3}" : "NEW")
+                </span>
+            </div>
+            <div class="p-3">
+                <form id="companyProfileForm">
+                    <input type="hidden" id="compCompanyId" value="@(selected?.CompanyId ?? 0)" />
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="compName">Company Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" id="compName" required maxlength="250"
+                               value="@selected?.CompanyName" placeholder="e.g., Gujarat Urja Vikas Nigam Ltd." />
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="compCin">CIN Number <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm text-uppercase" id="compCin" required maxlength="50"
+                                   value="@selected?.CinNumber" placeholder="U40101..." />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="compPan">PAN Number <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm text-uppercase" id="compPan" required maxlength="20"
+                                   value="@selected?.PanNumber" placeholder="AADCC..." />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="compSector">Sector <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-sm" id="compSector" required>
+                                <option value="PRIVATE SECTOR" selected="@(selected?.Sector == "PRIVATE SECTOR")">PRIVATE SECTOR</option>
+                                <option value="STATE SECTOR" selected="@(selected?.Sector == "STATE SECTOR")">STATE SECTOR</option>
+                                <option value="CENTRAL SECTOR" selected="@(selected?.Sector == "CENTRAL SECTOR")">CENTRAL SECTOR</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="compState">State Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm" id="compState" required maxlength="100"
+                                   value="@selected?.StateName" placeholder="e.g., Rajasthan" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1" for="compAddress">Registered Address</label>
+                        <textarea class="form-control form-control-sm" id="compAddress" rows="2" maxlength="500">@selected?.RegisteredAddress</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="compIsActive" checked="@(selected?.IsActive ?? true)" />
+                            <label class="form-check-label small fw-semibold" for="compIsActive">Active Entity</label>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary fw-semibold" id="btnSaveCompany">
+                            <i class="bi bi-check2-circle me-1"></i>Save Company Profile
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Borrower Officials Sub-Delegation Grid (PIEP_BORROWER_USERS) -->
+    <div class="col-lg-7">
+        <div class="piep-card h-100">
+            <div class="piep-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <div class="fw-bold" style="color: var(--pfc-navy);">
+                        <i class="bi bi-people-fill me-2 text-primary"></i>Borrower Officials &amp; Sub-Delegation Grid
+                    </div>
+                    <div class="small text-muted">Auth Signatory (<code>CHECKER_AUTH</code>), <code>MAKER</code> &amp; <code>SUB_DELEGATE</code> roles</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-success fw-semibold" id="btnAddOfficial">
+                    <i class="bi bi-person-plus-fill me-1"></i>Add Official
+                </button>
+            </div>
+
+            <div class="p-3">
+                <!-- Role Summary Chips -->
+                <div class="d-flex flex-wrap gap-2 mb-3" id="officialsSummaryBar">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                        CHECKER_AUTH: <strong id="cntChecker">0</strong>
+                    </span>
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1">
+                        MAKER: <strong id="cntMaker">0</strong>
+                    </span>
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1">
+                        SUB_DELEGATE: <strong id="cntSubDelegate">0</strong>
+                    </span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-piep table-sm align-middle mb-0" id="officialsTable">
+                        <thead>
+                        <tr>
+                            <th>Official &amp; Designation</th>
+                            <th>Department</th>
+                            <th>Contact</th>
+                            <th>Role Type</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody id="officialsTableBody">
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">Loading officials...</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add / Edit Official Modal -->
+<div class="modal fade" id="officialModal" tabindex="-1" aria-labelledby="officialModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white" style="background: linear-gradient(125deg, var(--pfc-navy-deep), var(--pfc-blue));">
+                <h5 class="modal-title h6 fw-bold" id="officialModalLabel">
+                    <i class="bi bi-person-badge me-2"></i>Add Borrower Official
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="officialForm">
+                <div class="modal-body">
+                    <input type="hidden" id="usrUserId" value="0" />
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="usrFullName">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" id="usrFullName" required maxlength="150" placeholder="e.g., Suresh Nair" />
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="usrDepartment">Department <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-sm" id="usrDepartment" required>
+                                <option value="Finance">Finance</option>
+                                <option value="Project">Project</option>
+                                <option value="Corporate">Corporate</option>
+                                <option value="Legal">Legal</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="usrDesignation">Designation <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm" id="usrDesignation" required maxlength="100" placeholder="e.g., GM (Finance)" />
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="usrEmail">Email ID <span class="text-danger">*</span></label>
+                            <input type="email" class="form-control form-control-sm" id="usrEmail" required maxlength="150" placeholder="official@company.in" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="usrContact">Contact No. <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm" id="usrContact" required maxlength="20" placeholder="+91-98xxx-xxxxx" />
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="usrRoleType">Portal Role Type <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm" id="usrRoleType" required>
+                            <option value="CHECKER_AUTH">CHECKER_AUTH (Authorized Signatory — Digital e-Sign &amp; Submit)</option>
+                            <option value="MAKER">MAKER (Drafts Loan Applications &amp; Query Response Batches)</option>
+                            <option value="SUB_DELEGATE">SUB_DELEGATE (Departmental Delegate — Finance / Project / Corporate)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold" id="btnSaveOfficial">
+                        <i class="bi bi-check2 me-1"></i>Save Official
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            "use strict";
+
+            const csrfToken = document.querySelector('#onboardingCsrfForm input[name="__RequestVerificationToken"]').value;
+            const officialModal = new bootstrap.Modal(document.getElementById("officialModal"));
+            let currentCompany = null;
+
+            function escapeHtml(str) {
+                const div = document.createElement("div");
+                div.textContent = str || "";
+                return div.innerHTML;
+            }
+
+            function showAlert(msg, type) {
+                const el = document.getElementById("onboardingAlert");
+                el.className = `alert alert-${type} small py-2 mb-3`;
+                el.innerHTML = `<i class="bi bi-${type === "success" ? "check-circle-fill" : "exclamation-triangle-fill"} me-2"></i>${escapeHtml(msg)}`;
+                el.classList.remove("d-none");
+                if (window.piepShowToast) window.piepShowToast(escapeHtml(msg), type);
+            }
+
+            function roleBadge(roleType) {
+                if (roleType === "CHECKER_AUTH" || roleType === 0)
+                    return `<span class="badge bg-success">CHECKER_AUTH</span>`;
+                if (roleType === "MAKER" || roleType === 1)
+                    return `<span class="badge bg-warning text-dark">MAKER</span>`;
+                return `<span class="badge bg-info text-dark">SUB_DELEGATE</span>`;
+            }
+
+            function normalizeRoleName(roleType) {
+                if (roleType === 0 || roleType === "CHECKER_AUTH") return "CHECKER_AUTH";
+                if (roleType === 1 || roleType === "MAKER") return "MAKER";
+                return "SUB_DELEGATE";
+            }
+
+            function populateCompanyForm(comp) {
+                currentCompany = comp;
+                document.getElementById("compCompanyId").value = comp.companyId;
+                document.getElementById("compName").value = comp.companyName || "";
+                document.getElementById("compCin").value = comp.cinNumber || "";
+                document.getElementById("compPan").value = comp.panNumber || "";
+                document.getElementById("compSector").value = comp.sector || "PRIVATE SECTOR";
+                document.getElementById("compState").value = comp.stateName || "";
+                document.getElementById("compAddress").value = comp.registeredAddress || "";
+                document.getElementById("compIsActive").checked = !!comp.isActive;
+                document.getElementById("companyIdBadge").textContent = comp.companyId > 0
+                    ? `COMP-#${String(comp.companyId).padStart(3, "0")}` : "NEW";
+                document.getElementById("companyCardTitle").textContent = comp.companyId > 0
+                    ? "Company Profile" : "Onboard New Borrower Company";
+                document.getElementById("btnAddOfficial").disabled = !(comp.companyId > 0);
+                renderOfficialsGrid(comp.delegates || []);
+            }
+
+            function renderOfficialsGrid(delegates) {
+                const tbody = document.getElementById("officialsTableBody");
+                let cChecker = 0, cMaker = 0, cSub = 0;
+
+                delegates.forEach(u => {
+                    if (!u.isActive) return;
+                    const rn = normalizeRoleName(u.roleType);
+                    if (rn === "CHECKER_AUTH") cChecker++;
+                    else if (rn === "MAKER") cMaker++;
+                    else cSub++;
+                });
+
+                document.getElementById("cntChecker").textContent = cChecker;
+                document.getElementById("cntMaker").textContent = cMaker;
+                document.getElementById("cntSubDelegate").textContent = cSub;
+
+                if (!delegates.length) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">No officials registered yet. Click <strong>Add Official</strong> to delegate Maker/Checker access.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = delegates.map(u => {
+                    const rn = normalizeRoleName(u.roleType);
+                    const statusBadge = u.isActive
+                        ? `<span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>`
+                        : `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>`;
+
+                    const toggleBtn = u.isActive
+                        ? `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 js-toggle-user" data-uid="${u.userId}" data-next="false" title="Deactivate"><i class="bi bi-person-x"></i></button>`
+                        : `<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 js-toggle-user" data-uid="${u.userId}" data-next="true" title="Reactivate"><i class="bi bi-person-check"></i></button>`;
+
+                    return `
+                        <tr class="${u.isActive ? "" : "opacity-50"}">
+                            <td>
+                                <div class="fw-semibold" style="color: var(--pfc-navy);">${escapeHtml(u.fullName)}</div>
+                                <div class="small text-muted">${escapeHtml(u.designation)}</div>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">${escapeHtml(u.department)}</span></td>
+                            <td class="small">
+                                <div>${escapeHtml(u.emailId)}</div>
+                                <div class="text-muted">${escapeHtml(u.contactNo)}</div>
+                            </td>
+                            <td>${roleBadge(rn)}</td>
+                            <td>${statusBadge}</td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 me-1 js-edit-user" data-uid="${u.userId}" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                ${toggleBtn}
+                            </td>
+                        </tr>`;
+                }).join("");
+            }
+
+            async function loadCompany(companyId) {
+                const resp = await fetch(`/Onboarding/CompanyData?companyId=${companyId}`);
+                const data = await resp.json();
+                if (data.success) {
+                    populateCompanyForm(data.company);
+                }
+            }
+
+            document.getElementById("companySelector").addEventListener("change", function () {
+                loadCompany(this.value);
+            });
+
+            document.getElementById("btnNewCompany").addEventListener("click", function () {
+                populateCompanyForm({
+                    companyId: 0, companyName: "", cinNumber: "", panNumber: "",
+                    sector: "PRIVATE SECTOR", stateName: "", registeredAddress: "",
+                    isActive: true, delegates: []
+                });
+                document.getElementById("compName").focus();
+            });
+
+            document.getElementById("companyProfileForm").addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const payload = {
+                    companyId: parseInt(document.getElementById("compCompanyId").value || "0", 10),
+                    companyName: document.getElementById("compName").value,
+                    cinNumber: document.getElementById("compCin").value,
+                    panNumber: document.getElementById("compPan").value,
+                    sector: document.getElementById("compSector").value,
+                    stateName: document.getElementById("compState").value,
+                    registeredAddress: document.getElementById("compAddress").value,
+                    isActive: document.getElementById("compIsActive").checked
+                };
+
+                const resp = await fetch("/Onboarding/SaveCompany", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await window.piepParseJson(resp);
+
+                if (!resp.ok || !data.success) {
+                    showAlert(data.message || "Unable to save company profile.", "danger");
+                    return;
+                }
+
+                // Refresh company selector dropdown
+                const sel = document.getElementById("companySelector");
+                sel.innerHTML = data.companies.map(c =>
+                    `<option value="${c.companyId}" ${c.companyId === data.company.companyId ? "selected" : ""}>${escapeHtml(c.companyName)} (${escapeHtml(c.stateName)})</option>`
+                ).join("");
+
+                populateCompanyForm(data.company);
+                showAlert(data.message, "success");
+                if (window.piepRefreshEmailBadge) window.piepRefreshEmailBadge();
+            });
+
+            document.getElementById("btnAddOfficial").addEventListener("click", function () {
+                document.getElementById("officialModalLabel").innerHTML = `<i class="bi bi-person-plus-fill me-2"></i>Add Borrower Official`;
+                document.getElementById("usrUserId").value = "0";
+                document.getElementById("usrFullName").value = "";
+                document.getElementById("usrDepartment").value = "Finance";
+                document.getElementById("usrDesignation").value = "";
+                document.getElementById("usrEmail").value = "";
+                document.getElementById("usrContact").value = "";
+                document.getElementById("usrRoleType").value = "MAKER";
+                officialModal.show();
+            });
+
+            document.getElementById("officialsTableBody").addEventListener("click", async function (e) {
+                const editBtn = e.target.closest(".js-edit-user");
+                if (editBtn && currentCompany) {
+                    const uid = parseInt(editBtn.getAttribute("data-uid"), 10);
+                    const user = (currentCompany.delegates || []).find(u => u.userId === uid);
+                    if (!user) return;
+                    document.getElementById("officialModalLabel").innerHTML = `<i class="bi bi-pencil-square me-2"></i>Edit Borrower Official`;
+                    document.getElementById("usrUserId").value = user.userId;
+                    document.getElementById("usrFullName").value = user.fullName;
+                    document.getElementById("usrDepartment").value = user.department;
+                    document.getElementById("usrDesignation").value = user.designation;
+                    document.getElementById("usrEmail").value = user.emailId;
+                    document.getElementById("usrContact").value = user.contactNo;
+                    document.getElementById("usrRoleType").value = normalizeRoleName(user.roleType);
+                    officialModal.show();
+                    return;
+                }
+
+                const toggleBtn = e.target.closest(".js-toggle-user");
+                if (toggleBtn && currentCompany) {
+                    const uid = parseInt(toggleBtn.getAttribute("data-uid"), 10);
+                    const nextActive = toggleBtn.getAttribute("data-next") === "true";
+
+                    const resp = await fetch("/Onboarding/ToggleUserStatus", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                        body: JSON.stringify({ companyId: currentCompany.companyId, userId: uid, isActive: nextActive })
+                    });
+                    const data = await window.piepParseJson(resp);
+                    if (!resp.ok || !data.success) {
+                        showAlert(data.message || "Action failed.", "danger");
+                        return;
+                    }
+                    populateCompanyForm(data.company);
+                    showAlert(data.message, "success");
+                    if (window.piepRefreshEmailBadge) window.piepRefreshEmailBadge();
+                }
+            });
+
+            document.getElementById("officialForm").addEventListener("submit", async function (e) {
+                e.preventDefault();
+                if (!currentCompany || currentCompany.companyId <= 0) {
+                    showAlert("Please save the company profile first before adding officials.", "warning");
+                    return;
+                }
+
+                const payload = {
+                    userId: parseInt(document.getElementById("usrUserId").value || "0", 10),
+                    companyId: currentCompany.companyId,
+                    fullName: document.getElementById("usrFullName").value,
+                    department: document.getElementById("usrDepartment").value,
+                    designation: document.getElementById("usrDesignation").value,
+                    emailId: document.getElementById("usrEmail").value,
+                    contactNo: document.getElementById("usrContact").value,
+                    roleType: document.getElementById("usrRoleType").value
+                };
+
+                const resp = await fetch("/Onboarding/SaveUser", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await window.piepParseJson(resp);
+                if (!resp.ok || !data.success) {
+                    showAlert(data.message || "Unable to save official.", "danger");
+                    return;
+                }
+
+                officialModal.hide();
+                populateCompanyForm(data.company);
+                showAlert(data.message, "success");
+                if (window.piepRefreshEmailBadge) window.piepRefreshEmailBadge();
+            });
+
+            // Initial load
+            const initialId = document.getElementById("compCompanyId").value;
+            if (initialId && parseInt(initialId, 10) > 0) {
+                loadCompany(initialId);
+            }
+        })();
+    </script>
+}

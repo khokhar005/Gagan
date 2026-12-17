@@ -1,0 +1,681 @@
+@model CreateLoanProposalViewModel
+@{
+    ViewData["Title"] = "New Loan Application (PAMS Standard)";
+    ViewData["PageHeading"] = "New Loan Application — Standard Proposal Details";
+    var firstComp = Model.Companies.FirstOrDefault(c => c.CompanyId == Model.CompanyId) ?? Model.Companies.FirstOrDefault();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Executive Dashboard
+    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <span class="badge bg-pfc-navy px-3 py-2">
+            <i class="bi bi-file-earmark-medical me-1"></i>PFC Standard Form (PRPSLDTL_FEE_NEW1)
+        </span>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+            <i class="bi bi-hdd-network me-1"></i>Max Upload: 200 MB &middot; <code>/App_Data/Uploads/{ProposalId}/</code>
+        </span>
+    </div>
+</div>
+
+<form asp-controller="Proposals" asp-action="Create" method="post" enctype="multipart/form-data" id="createProposalForm">
+    @Html.AntiForgeryToken()
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+    <!-- ===== SECTION 1: STANDARD PAMS PROPOSAL DETAILS ===== -->
+    <div class="piep-card mb-4">
+        <div class="piep-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="fw-bold" style="color: var(--pfc-navy);">
+                <i class="bi bi-file-earmark-plus-fill me-2 text-primary"></i>1. Proposal Details (<code>PIEP_LOAN_PROPOSALS</code>)
+            </div>
+            <span class="small text-muted"><span class="text-danger fw-bold">*</span> indicates mandatory PAMS fields</span>
+        </div>
+
+        <div class="p-3 p-md-4">
+            <!-- Row 1: Proposal No., Proposal Date, Description -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Proposal No.</label>
+                    <input type="text" class="form-control form-control-sm bg-light text-muted" value="Auto (Post Dual-Unit Approval)" readonly />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="ProposalDate" class="form-label small fw-semibold text-danger mb-1">Proposal Date *</label>
+                    <input asp-for="ProposalDate" type="date" class="form-control form-control-sm" required />
+                    <span asp-validation-for="ProposalDate" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="ProjectName" class="form-label small fw-semibold text-danger mb-1">Description (Project Name) *</label>
+                    <input asp-for="ProjectName" class="form-control form-control-sm" required maxlength="400"
+                           placeholder="e.g., 600 MW ISTS Solar + BESS Hybrid Power Project, Bikaner" />
+                    <span asp-validation-for="ProjectName" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <!-- Row 2: Borrower, Sector, State -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label asp-for="CompanyId" class="form-label small fw-semibold text-danger mb-1">Borrower *</label>
+                    <div class="input-group input-group-sm">
+                        <select asp-for="CompanyId" class="form-select" id="borrowerCompanySelect" required>
+                            @foreach (var c in Model.Companies)
+                            {
+                                <option value="@c.CompanyId" data-sector="@c.Sector" data-state="@c.StateName">
+                                    [@c.CompanyId.ToString("D3")] @c.CompanyName
+                                </option>
+                            }
+                        </select>
+                        <a asp-controller="Onboarding" asp-action="Index" class="btn btn-outline-secondary" title="Onboard New Borrower Company">
+                            <i class="bi bi-building-add"></i>
+                        </a>
+                    </div>
+                    <span asp-validation-for="CompanyId" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="SectorOverride" class="form-label small fw-semibold text-danger mb-1">Sector *</label>
+                    <select asp-for="SectorOverride" class="form-select form-select-sm" id="sectorInput" required>
+                        <option value="STATE SECTOR" selected="@(firstComp?.Sector == "STATE SECTOR")">STATE SECTOR</option>
+                        <option value="PRIVATE SECTOR" selected="@(firstComp?.Sector == "PRIVATE SECTOR")">PRIVATE SECTOR</option>
+                        <option value="CENTRAL SECTOR" selected="@(firstComp?.Sector == "CENTRAL SECTOR")">CENTRAL SECTOR</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="StateOverride" class="form-label small fw-semibold text-danger mb-1">State *</label>
+                    <input asp-for="StateOverride" class="form-control form-control-sm" id="stateInput" required maxlength="100"
+                           value="@(Model.StateOverride ?? firstComp?.StateName)" placeholder="e.g., Rajasthan" />
+                </div>
+            </div>
+
+            <!-- Row 3: Technology Routing + Main Type, Sub Type, Sub Sub Type -->
+            <div class="row g-3 mb-2">
+                <div class="col-md-3">
+                    <label asp-for="TechnologyType" class="form-label small fw-semibold text-danger mb-1">Technology Route (Auto-Routing) *</label>
+                    <select asp-for="TechnologyType" class="form-select form-select-sm" id="techTypeSelect" required>
+                        <option value="CONVENTIONAL">CONVENTIONAL (ED Projects)</option>
+                        <option value="SOLAR_WIND">SOLAR_WIND (Online FASC = Y)</option>
+                        <option value="NEW_TECH_BDU">NEW_TECH_BDU (ED BDU)</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="MainType" class="form-label small fw-semibold text-danger mb-1">Main Type *</label>
+                    <select asp-for="MainType" class="form-select form-select-sm" required>
+                        <option value="Generation">Generation</option>
+                        <option value="Renewable Energy">Renewable Energy</option>
+                        <option value="Transmission">Transmission</option>
+                        <option value="Distribution">Distribution</option>
+                        <option value="New Technology / BDU">New Technology / BDU</option>
+                        <option value="Infrastructure / Logistics">Infrastructure / Logistics</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="SubType" class="form-label small fw-semibold mb-1">Sub Type</label>
+                    <input asp-for="SubType" class="form-control form-control-sm" maxlength="100" placeholder="e.g., Thermal / Solar PV / ISTS" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="SubSubType" class="form-label small fw-semibold mb-1">Sub Sub Type</label>
+                    <input asp-for="SubSubType" class="form-control form-control-sm" maxlength="100" placeholder="e.g., Supercritical / Hybrid FDRE / STATCOM" />
+                </div>
+            </div>
+
+            <!-- Live Auto-Routing Preview Banner -->
+            <div id="routingPreviewBox" class="alert alert-info small py-2 mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-signpost-split-fill fs-5"></i>
+                <div id="routingPreviewText">
+                    <strong>SP_CREATE_LOAN_PROPOSAL Auto-Routing:</strong> Routes to <strong>ED (Projects)</strong> &middot; <code>IS_ONLINE_FASC = 'N'</code>
+                </div>
+            </div>
+
+            <!-- Row 4: Project/Proposal Cost, Max. Permissible Loan (%), Max. Permissible Amount -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="ProposalCostCr" class="form-label small fw-semibold text-danger mb-1">Project / Proposal Cost (&#8377; Cr.) *</label>
+                    <input asp-for="ProposalCostCr" type="number" step="0.01" min="0.01" class="form-control form-control-sm tabular-nums" id="proposalCostInput" required placeholder="e.g., 3200.00" />
+                    <span asp-validation-for="ProposalCostCr" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="MaxPermissibleLoanPct" class="form-label small fw-semibold text-danger mb-1">Max. Permissible Loan (%) *</label>
+                    <input asp-for="MaxPermissibleLoanPct" type="number" step="0.01" min="1" max="100" class="form-control form-control-sm tabular-nums" id="maxLoanPctInput" required />
+                    <span asp-validation-for="MaxPermissibleLoanPct" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="MaxPermissibleAmountCr" class="form-label small fw-semibold mb-1">Max. Permissible Amount (&#8377; Cr.)</label>
+                    <input asp-for="MaxPermissibleAmountCr" type="number" step="0.01" class="form-control form-control-sm bg-light fw-bold tabular-nums" id="maxPermissibleAmtInput" readonly />
+                </div>
+            </div>
+
+            <!-- Row 5: Proposal Type / Scheme, Scheme Category -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label asp-for="SchemeType" class="form-label small fw-semibold text-danger mb-1">Proposal Type / Scheme *</label>
+                    <input asp-for="SchemeType" class="form-control form-control-sm" required maxlength="150"
+                           placeholder="e.g., Generation - Thermal / Renewable Energy / Transmission - ISTS" />
+                    <span asp-validation-for="SchemeType" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="SchemeCategory" class="form-label small fw-semibold text-danger mb-1">Scheme Category *</label>
+                    <input asp-for="SchemeCategory" class="form-control form-control-sm" required maxlength="150"
+                           placeholder="e.g., Regular Financing / RDSS / Green Energy Corridor / FDRE" />
+                    <span asp-validation-for="SchemeCategory" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <!-- Row 6: Project Financing, Site Visit Required, Size / Capacity (MW), Map Project -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-2">
+                    <label asp-for="ProjectFinancing" class="form-label small fw-semibold text-danger mb-1">Project Financing *</label>
+                    <select asp-for="ProjectFinancing" class="form-select form-select-sm">
+                        <option value="true">Yes</option>
+                        <option value="false">No</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label asp-for="SiteVisitRequired" class="form-label small fw-semibold text-danger mb-1">Site Visit Required *</label>
+                    <select asp-for="SiteVisitRequired" class="form-select form-select-sm">
+                        <option value="false">No</option>
+                        <option value="true">Yes</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="CapacityMw" class="form-label small fw-semibold mb-1">Size / Capacity (MW)</label>
+                    <input asp-for="CapacityMw" type="number" step="0.01" min="0" class="form-control form-control-sm tabular-nums" placeholder="e.g., 500" />
+                </div>
+                <div class="col-md-5">
+                    <label asp-for="MapProject" class="form-label small fw-semibold mb-1">Map Project</label>
+                    <input asp-for="MapProject" class="form-control form-control-sm" maxlength="200" placeholder="Existing project code or new project mapping name" />
+                </div>
+            </div>
+
+            <!-- Row 7: Loan Type, Location, Sanction Department, Disb. Department -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <label asp-for="LoanType" class="form-label small fw-semibold text-danger mb-1">Loan Type *</label>
+                    <select asp-for="LoanType" class="form-select form-select-sm" required>
+                        <option value="Normal">Normal</option>
+                        <option value="Refinancing">Refinancing</option>
+                        <option value="Corporate Loan">Corporate Loan</option>
+                        <option value="Short Term Loan">Short Term Loan</option>
+                        <option value="Working Capital">Working Capital</option>
+                        <option value="Bridge Loan">Bridge Loan</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Location" class="form-label small fw-semibold mb-1">Location</label>
+                    <input asp-for="Location" class="form-control form-control-sm" maxlength="200" placeholder="e.g., Korba / Jaisalmer / Khavda" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="SanctionDepartment" class="form-label small fw-semibold text-danger mb-1">Sanction Department *</label>
+                    <input asp-for="SanctionDepartment" class="form-control form-control-sm" required maxlength="150" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="DisbursementDepartment" class="form-label small fw-semibold text-danger mb-1">Disb. Department *</label>
+                    <input asp-for="DisbursementDepartment" class="form-control form-control-sm" required maxlength="150" />
+                </div>
+            </div>
+
+            <!-- Row 8: ERP Scheme Code, Letter No., Date of Receipt of Complete Info for Appraisal -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="ErpSchemeCode" class="form-label small fw-semibold text-danger mb-1">ERP Scheme Code *</label>
+                    <input asp-for="ErpSchemeCode" class="form-control form-control-sm text-uppercase" required maxlength="100" placeholder="e.g., ERP-PFC-GEN-01" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="LetterNo" class="form-label small fw-semibold mb-1">Letter No.</label>
+                    <input asp-for="LetterNo" class="form-control form-control-sm" maxlength="150" placeholder="Borrower request letter ref." />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="CompleteInfoReceiptDate" class="form-label small fw-semibold mb-1">Date of Receipt of Complete Info for Appraisal</label>
+                    <input asp-for="CompleteInfoReceiptDate" type="date" class="form-control form-control-sm" />
+                </div>
+            </div>
+
+            <!-- Row 9: Proposal Nature, Existing Master Loan No., Date of Receipt in PFC, Organization ID -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-3">
+                    <label asp-for="ProposalNature" class="form-label small fw-semibold text-danger mb-1">Proposal Nature *</label>
+                    <select asp-for="ProposalNature" class="form-select form-select-sm" id="proposalNatureSelect" required>
+                        <option value="New">New</option>
+                        <option value="Additional Loan">Additional Loan</option>
+                        <option value="Cost Overrun">Cost Overrun</option>
+                        <option value="Refinancing">Refinancing</option>
+                        <option value="Enhancement">Enhancement</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="ExistingMasterLoanNo" class="form-label small fw-semibold mb-1">Existing Master Loan No.</label>
+                    <input asp-for="ExistingMasterLoanNo" class="form-control form-control-sm" id="existingMasterLoanInput" maxlength="60" placeholder="Applicable if not New" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="ReceiptDate" class="form-label small fw-semibold mb-1">Date of Receipt of Application in PFC</label>
+                    <input asp-for="ReceiptDate" type="date" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="OrganizationId" class="form-label small fw-semibold text-danger mb-1">Organization ID *</label>
+                    <select asp-for="OrganizationId" class="form-select form-select-sm" required>
+                        <option value="PFC">PFC</option>
+                        <option value="REC">REC</option>
+                        <option value="PFCCL">PFCCL</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 10: Date of Issue to Appraisal Officer, Date of Receipt by HoU (Tech. Pool) -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label asp-for="IssueToAppraisalOfficerDate" class="form-label small fw-semibold mb-1">Date of Issue to Appraisal Officer</label>
+                    <input asp-for="IssueToAppraisalOfficerDate" type="date" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="ReceiptByHouDate" class="form-label small fw-semibold mb-1">Date of Receipt by HoU (Tech. Pool)</label>
+                    <input asp-for="ReceiptByHouDate" type="date" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="SubSchemeType" class="form-label small fw-semibold mb-1">Sub-Scheme Type</label>
+                    <input asp-for="SubSchemeType" class="form-control form-control-sm" maxlength="150" placeholder="Optional sub-scheme detail" />
+                </div>
+            </div>
+
+            <!-- Row 11: Remarks -->
+            <div class="mb-3">
+                <label asp-for="Remarks" class="form-label small fw-semibold mb-1">Remarks</label>
+                <textarea asp-for="Remarks" class="form-control form-control-sm" rows="2" maxlength="2000"
+                          placeholder="Additional remarks, consortium/co-lending details, or special conditions..."></textarea>
+            </div>
+
+            <!-- Read-only PAMS Audit Strip -->
+            <div class="rounded-3 border px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small" style="background-color:#EEF2FF;">
+                <div><strong>Created By:</strong> @Model.CurrentUser.FullName (@Model.CurrentUser.RoleKey)</div>
+                <div><strong>Created On:</strong> @DateTime.Now.ToString("dd-MMM-yyyy HH:mm")</div>
+                <div><strong>Proposal Status:</strong> <span class="badge bg-warning text-dark">ED_ROUTED (On Submit)</span></div>
+                <div><strong>Status Dt:</strong> @DateTime.Today.ToString("dd-MMM-yyyy")</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 2: AMOUNT SOUGHT DETAILS (PRODUCT MASTER GRID) ===== -->
+    <div class="piep-card mb-4">
+        <div class="piep-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="fw-bold" style="color: var(--pfc-navy);">
+                <i class="bi bi-currency-rupee me-2 text-primary"></i>2. Amount Sought Details (Product Master Breakdown)
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" id="btnAddProductRow">
+                <i class="bi bi-plus-circle me-1"></i>Add Product Row
+            </button>
+        </div>
+        <div class="p-3">
+            <div class="table-responsive">
+                <table class="table table-piep table-sm align-middle mb-2" id="amountSoughtTable">
+                    <thead>
+                    <tr>
+                        <th style="min-width:110px;">Product Code</th>
+                        <th style="min-width:210px;">Select Product</th>
+                        <th style="min-width:125px;">Entry Type</th>
+                        <th style="min-width:95px;">Currency</th>
+                        <th style="min-width:155px;" class="text-end">Amount Sought (in Currency)</th>
+                        <th style="min-width:115px;" class="text-end">Exchange Rate</th>
+                        <th style="min-width:155px;" class="text-end">Amount (&#8377; Cr.)</th>
+                        <th style="width:45px;"></th>
+                    </tr>
+                    </thead>
+                    <tbody id="amountSoughtBody">
+                    @for (int i = 0; i < Model.AmountSoughtDetails.Count; i++)
+                    {
+                        <tr class="js-product-row">
+                            <td>
+                                <input name="AmountSoughtDetails[@i].ProductCode" value="@Model.AmountSoughtDetails[i].ProductCode"
+                                       class="form-control form-control-sm js-prod-code" readonly />
+                            </td>
+                            <td>
+                                <select name="AmountSoughtDetails[@i].ProductName" class="form-select form-select-sm js-prod-select">
+                                    <option value="Rupee Term Loan" data-code="TL-INR" selected="@(Model.AmountSoughtDetails[i].ProductName == "Rupee Term Loan")">Rupee Term Loan (TL-INR)</option>
+                                    <option value="Foreign Currency Loan" data-code="FC-LN" selected="@(Model.AmountSoughtDetails[i].ProductName == "Foreign Currency Loan")">Foreign Currency Loan (FC-LN)</option>
+                                    <option value="Guarantee / Letter of Comfort" data-code="BG-LOC" selected="@(Model.AmountSoughtDetails[i].ProductName == "Guarantee / Letter of Comfort")">Guarantee / Letter of Comfort (BG-LOC)</option>
+                                    <option value="Short Term Loan" data-code="STL-01" selected="@(Model.AmountSoughtDetails[i].ProductName == "Short Term Loan")">Short Term Loan (STL-01)</option>
+                                    <option value="Working Capital Demand Loan" data-code="WCDL-01" selected="@(Model.AmountSoughtDetails[i].ProductName == "Working Capital Demand Loan")">Working Capital Demand Loan (WCDL-01)</option>
+                                    <option value="Equipment Lease Finance" data-code="ELF-01" selected="@(Model.AmountSoughtDetails[i].ProductName == "Equipment Lease Finance")">Equipment Lease Finance (ELF-01)</option>
+                                </select>
+                            </td>
+                            <td>
+                                <select name="AmountSoughtDetails[@i].EntryType" class="form-select form-select-sm">
+                                    <option value="Fresh">Fresh</option>
+                                    <option value="Enhancement">Enhancement</option>
+                                    <option value="Revision">Revision</option>
+                                    <option value="Revalidation">Revalidation</option>
+                                </select>
+                            </td>
+                            <td>
+                                <select name="AmountSoughtDetails[@i].Currency" class="form-select form-select-sm js-currency-select">
+                                    <option value="INR" selected>INR</option>
+                                    <option value="USD">USD</option>
+                                    <option value="EUR">EUR</option>
+                                    <option value="JPY">JPY</option>
+                                </select>
+                            </td>
+                            <td>
+                                <input name="AmountSoughtDetails[@i].AmountSoughtInCurrency" type="number" step="0.01" min="0"
+                                       value="@(Model.AmountSoughtDetails[i].AmountSoughtInCurrency > 0 ? Model.AmountSoughtDetails[i].AmountSoughtInCurrency : (Model.AmountSoughtCr > 0 ? Model.AmountSoughtCr : ""))"
+                                       class="form-control form-control-sm text-end tabular-nums js-curr-amt" placeholder="0.00" required />
+                            </td>
+                            <td>
+                                <input name="AmountSoughtDetails[@i].ExchangeRate" type="number" step="0.0001" min="0.0001"
+                                       value="@Model.AmountSoughtDetails[i].ExchangeRate.ToString("0.00")"
+                                       class="form-control form-control-sm text-end tabular-nums js-exch-rate" required />
+                            </td>
+                            <td>
+                                <input name="AmountSoughtDetails[@i].AmountInrCr" type="number" step="0.01"
+                                       value="@Model.AmountSoughtDetails[i].AmountInrCr"
+                                       class="form-control form-control-sm text-end fw-bold bg-light tabular-nums js-inr-amt" readonly />
+                            </td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 js-remove-prod" title="Remove row">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                    <tfoot>
+                    <tr class="table-light">
+                        <td colspan="6" class="text-end fw-bold" style="color: var(--pfc-navy);">Total Amount Sought (&#8377; Cr.):</td>
+                        <td>
+                            <input asp-for="AmountSoughtCr" type="number" step="0.01" min="0.01"
+                                   class="form-control form-control-sm text-end fw-bold text-primary tabular-nums" id="amountSoughtInput" readonly required />
+                        </td>
+                        <td></td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <span asp-validation-for="AmountSoughtCr" class="text-danger small d-block"></span>
+            <div class="small text-muted" id="debtRatioHint">
+                Enter Product Master amount(s) above — Total Amount Sought (&#8377; Cr.) and Debt : Equity ratio calculate automatically.
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SECTION 3: MULTI-FILE INITIAL DOCUMENT PACKAGE (CORE + OTHER 1 TO OTHER 10) ===== -->
+    <div class="piep-card mb-4">
+        <div class="piep-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="fw-bold" style="color: var(--pfc-navy);">
+                <i class="bi bi-cloud-arrow-up-fill me-2 text-primary"></i>3. Initial Document Upload Package (Core Categories + Other 1 to Other 10)
+            </div>
+            <span class="badge bg-light text-secondary border">Multi-file supported &middot; SHA-256 checksummed &middot; up to 200 MB</span>
+        </div>
+        <div class="p-3 p-md-4">
+            <!-- Core 5 Categories -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">
+                        <span class="badge bg-pfc-navy me-1">APPLICATION_FORM</span> Application Form
+                    </label>
+                    <input type="file" name="applicationFormFiles" multiple class="form-control form-control-sm js-file-input" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">
+                        <span class="badge bg-primary me-1">DPR</span> Detailed Project Report (DPR)
+                    </label>
+                    <input type="file" name="dprFiles" multiple class="form-control form-control-sm js-file-input" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">
+                        <span class="badge bg-success me-1">PPA</span> Power Purchase / TSA Agreement
+                    </label>
+                    <input type="file" name="ppaFiles" multiple class="form-control form-control-sm js-file-input" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1">
+                        <span class="badge bg-warning text-dark me-1">FSA</span> Fuel Supply Agreement / Linkage (FSA)
+                    </label>
+                    <input type="file" name="fsaFiles" multiple class="form-control form-control-sm js-file-input" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1">
+                        <span class="badge bg-info text-dark me-1">APPROVALS</span> Statutory Approvals (EC / Land / CTUIL GNA)
+                    </label>
+                    <input type="file" name="approvalFiles" multiple class="form-control form-control-sm js-file-input" />
+                </div>
+            </div>
+
+            <!-- Other 1 through Other 10 Upload Slots -->
+            <div class="border-top pt-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <div class="fw-bold small" style="color: var(--pfc-navy);">
+                            <i class="bi bi-folder-plus me-1 text-primary"></i>Additional Supporting Documents (Other 1 – Other 10)
+                        </div>
+                        <div class="text-muted" style="font-size:0.75rem;">Upload any supplementary annexures, board resolutions, financial models, or site clearances under Other 1 through Other 10 (multiple files allowed per slot).</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="toggleAllOthersBtn">
+                        <i class="bi bi-arrows-expand me-1"></i>Show All (Other 1 – Other 10)
+                    </button>
+                </div>
+
+                <div class="row g-2" id="otherSlotsGrid">
+                    @for (int slot = 1; slot <= 10; slot++)
+                    {
+                        var hiddenByDefault = slot > 2 ? "d-none js-extra-other-slot" : "";
+                        <div class="col-md-6 @hiddenByDefault">
+                            <div class="border rounded-3 p-2 bg-light">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <span class="badge bg-secondary">Other @slot</span>
+                                    <input type="text" name="otherLabel_@slot" class="form-control form-control-sm"
+                                           placeholder="Document description / remarks for Other @slot (optional)" maxlength="150" />
+                                </div>
+                                <input type="file" name="otherFiles_@slot" multiple class="form-control form-control-sm js-file-input" />
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div id="selectedFilesSummary" class="small text-muted border rounded-3 p-2 bg-light mt-3 d-none"></div>
+
+            <div class="d-flex flex-wrap justify-content-end gap-2 mt-4 pt-3 border-top">
+                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary fw-semibold px-4">
+                    <i class="bi bi-send-check-fill me-2"></i>Submit Loan Proposal &amp; Trigger Auto-Routing
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            "use strict";
+
+            const borrowerSelect = document.getElementById("borrowerCompanySelect");
+            const sectorInput = document.getElementById("sectorInput");
+            const stateInput = document.getElementById("stateInput");
+            const techSelect = document.getElementById("techTypeSelect");
+            const previewBox = document.getElementById("routingPreviewBox");
+            const previewText = document.getElementById("routingPreviewText");
+            const costInput = document.getElementById("proposalCostInput");
+            const maxPctInput = document.getElementById("maxLoanPctInput");
+            const maxAmtInput = document.getElementById("maxPermissibleAmtInput");
+            const totalSoughtInput = document.getElementById("amountSoughtInput");
+            const ratioHint = document.getElementById("debtRatioHint");
+            const tbody = document.getElementById("amountSoughtBody");
+
+            // 1. Auto-sync Sector & State when Borrower changes
+            function syncBorrowerMeta() {
+                const opt = borrowerSelect.options[borrowerSelect.selectedIndex];
+                if (!opt) return;
+                const sec = opt.getAttribute("data-sector");
+                const st = opt.getAttribute("data-state");
+                if (sec) sectorInput.value = sec;
+                if (st) stateInput.value = st;
+            }
+            borrowerSelect.addEventListener("change", syncBorrowerMeta);
+
+            // 2. Live Auto-Routing Preview
+            function updateRoutingPreview() {
+                const val = techSelect.value;
+                if (val === "NEW_TECH_BDU") {
+                    previewBox.className = "alert alert-primary small py-2 mb-3 d-flex align-items-center gap-2";
+                    previewText.innerHTML = `<strong>SP_CREATE_LOAN_PROPOSAL Auto-Routing:</strong> Auto-assigns to <strong>ED (BDU)</strong> &rarr; HOU &middot; <code>IS_ONLINE_FASC = 'N'</code> &middot; Stage: <code>ED_ROUTED</code>`;
+                } else if (val === "SOLAR_WIND") {
+                    previewBox.className = "alert alert-success small py-2 mb-3 d-flex align-items-center gap-2";
+                    previewText.innerHTML = `<strong>SP_CREATE_LOAN_PROPOSAL Auto-Routing:</strong> Sets <code>IS_ONLINE_FASC = 'Y'</code> (Fast-Track Solar/Wind) &rarr; Auto-assigns to <strong>ED (Projects)</strong> &middot; Stage: <code>ED_ROUTED</code>`;
+                } else {
+                    previewBox.className = "alert alert-info small py-2 mb-3 d-flex align-items-center gap-2";
+                    previewText.innerHTML = `<strong>SP_CREATE_LOAN_PROPOSAL Auto-Routing:</strong> Routes to <strong>ED (Projects)</strong> &middot; <code>IS_ONLINE_FASC = 'N'</code> &middot; Stage: <code>ED_ROUTED</code>`;
+                }
+            }
+            techSelect.addEventListener("change", updateRoutingPreview);
+            updateRoutingPreview();
+
+            // 3. Max Permissible Amount & Debt-Equity Ratio Calculation
+            function recalculateTotals() {
+                const cost = parseFloat(costInput.value || "0");
+                const maxPct = parseFloat(maxPctInput.value || "0");
+                const maxAmt = cost > 0 && maxPct > 0 ? (cost * maxPct / 100) : 0;
+                maxAmtInput.value = maxAmt > 0 ? maxAmt.toFixed(2) : "";
+
+                let sumInr = 0;
+                tbody.querySelectorAll(".js-product-row").forEach(row => {
+                    const currAmt = parseFloat(row.querySelector(".js-curr-amt").value || "0");
+                    const rate = parseFloat(row.querySelector(".js-exch-rate").value || "1");
+                    const inr = currAmt * rate;
+                    row.querySelector(".js-inr-amt").value = inr > 0 ? inr.toFixed(2) : "0.00";
+                    sumInr += inr;
+                });
+
+                totalSoughtInput.value = sumInr > 0 ? sumInr.toFixed(2) : "";
+
+                if (cost > 0 && sumInr > 0) {
+                    const pct = Math.min(100, Math.round((sumInr / cost) * 100));
+                    let warn = "";
+                    if (sumInr > cost) {
+                        warn = ` <span class="text-danger fw-semibold">(Exceeds Project Cost!)</span>`;
+                    } else if (maxAmt > 0 && sumInr > maxAmt) {
+                        warn = ` <span class="text-warning-emphasis fw-semibold">(Exceeds Max Permissible Loan of ₹${maxAmt.toFixed(2)} Cr.)</span>`;
+                    }
+                    ratioHint.innerHTML = `Implied Debt : Equity = <strong class="text-primary">${pct}:${Math.max(0, 100 - pct)}</strong>${warn}`;
+                }
+            }
+
+            costInput.addEventListener("input", recalculateTotals);
+            maxPctInput.addEventListener("input", recalculateTotals);
+
+            // 4. Amount Sought Product Master Dynamic Rows
+            const currencyDefaults = { INR: "1.00", USD: "84.50", EUR: "91.00", JPY: "0.56" };
+
+            function reindexProductRows() {
+                tbody.querySelectorAll(".js-product-row").forEach((row, idx) => {
+                    row.querySelector(".js-prod-code").name = `AmountSoughtDetails[${idx}].ProductCode`;
+                    row.querySelector(".js-prod-select").name = `AmountSoughtDetails[${idx}].ProductName`;
+                    row.querySelector('select[name*="EntryType"]').name = `AmountSoughtDetails[${idx}].EntryType`;
+                    row.querySelector(".js-currency-select").name = `AmountSoughtDetails[${idx}].Currency`;
+                    row.querySelector(".js-curr-amt").name = `AmountSoughtDetails[${idx}].AmountSoughtInCurrency`;
+                    row.querySelector(".js-exch-rate").name = `AmountSoughtDetails[${idx}].ExchangeRate`;
+                    row.querySelector(".js-inr-amt").name = `AmountSoughtDetails[${idx}].AmountInrCr`;
+                });
+            }
+
+            tbody.addEventListener("change", function (e) {
+                const row = e.target.closest(".js-product-row");
+                if (!row) return;
+                if (e.target.classList.contains("js-prod-select")) {
+                    const code = e.target.options[e.target.selectedIndex].getAttribute("data-code") || "TL-INR";
+                    row.querySelector(".js-prod-code").value = code;
+                }
+                if (e.target.classList.contains("js-currency-select")) {
+                    const c = e.target.value;
+                    row.querySelector(".js-exch-rate").value = currencyDefaults[c] || "1.00";
+                }
+                recalculateTotals();
+            });
+
+            tbody.addEventListener("input", function (e) {
+                if (e.target.classList.contains("js-curr-amt") || e.target.classList.contains("js-exch-rate")) {
+                    recalculateTotals();
+                }
+            });
+
+            tbody.addEventListener("click", function (e) {
+                const rm = e.target.closest(".js-remove-prod");
+                if (!rm) return;
+                if (tbody.querySelectorAll(".js-product-row").length <= 1) return;
+                rm.closest(".js-product-row").remove();
+                reindexProductRows();
+                recalculateTotals();
+            });
+
+            document.getElementById("btnAddProductRow").addEventListener("click", function () {
+                const idx = tbody.querySelectorAll(".js-product-row").length;
+                const tr = document.createElement("tr");
+                tr.className = "js-product-row";
+                tr.innerHTML = `
+                    <td><input name="AmountSoughtDetails[${idx}].ProductCode" value="TL-INR" class="form-control form-control-sm js-prod-code" readonly /></td>
+                    <td>
+                        <select name="AmountSoughtDetails[${idx}].ProductName" class="form-select form-select-sm js-prod-select">
+                            <option value="Rupee Term Loan" data-code="TL-INR">Rupee Term Loan (TL-INR)</option>
+                            <option value="Foreign Currency Loan" data-code="FC-LN">Foreign Currency Loan (FC-LN)</option>
+                            <option value="Guarantee / Letter of Comfort" data-code="BG-LOC">Guarantee / Letter of Comfort (BG-LOC)</option>
+                            <option value="Short Term Loan" data-code="STL-01">Short Term Loan (STL-01)</option>
+                            <option value="Working Capital Demand Loan" data-code="WCDL-01">Working Capital Demand Loan (WCDL-01)</option>
+                            <option value="Equipment Lease Finance" data-code="ELF-01">Equipment Lease Finance (ELF-01)</option>
+                        </select>
+                    </td>
+                    <td>
+                        <select name="AmountSoughtDetails[${idx}].EntryType" class="form-select form-select-sm">
+                            <option value="Fresh">Fresh</option>
+                            <option value="Enhancement">Enhancement</option>
+                            <option value="Revision">Revision</option>
+                            <option value="Revalidation">Revalidation</option>
+                        </select>
+                    </td>
+                    <td>
+                        <select name="AmountSoughtDetails[${idx}].Currency" class="form-select form-select-sm js-currency-select">
+                            <option value="INR">INR</option>
+                            <option value="USD">USD</option>
+                            <option value="EUR">EUR</option>
+                            <option value="JPY">JPY</option>
+                        </select>
+                    </td>
+                    <td><input name="AmountSoughtDetails[${idx}].AmountSoughtInCurrency" type="number" step="0.01" min="0" class="form-control form-control-sm text-end tabular-nums js-curr-amt" placeholder="0.00" required /></td>
+                    <td><input name="AmountSoughtDetails[${idx}].ExchangeRate" type="number" step="0.0001" min="0.0001" value="1.00" class="form-control form-control-sm text-end tabular-nums js-exch-rate" required /></td>
+                    <td><input name="AmountSoughtDetails[${idx}].AmountInrCr" type="number" step="0.01" value="0.00" class="form-control form-control-sm text-end fw-bold bg-light tabular-nums js-inr-amt" readonly /></td>
+                    <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 js-remove-prod"><i class="bi bi-x-lg"></i></button></td>`;
+                tbody.appendChild(tr);
+            });
+
+            // 5. Toggle Other 1..10 Slots
+            let othersExpanded = false;
+            document.getElementById("toggleAllOthersBtn").addEventListener("click", function () {
+                othersExpanded = !othersExpanded;
+                document.querySelectorAll(".js-extra-other-slot").forEach(el => {
+                    el.classList.toggle("d-none", !othersExpanded);
+                });
+                this.innerHTML = othersExpanded
+                    ? `<i class="bi bi-arrows-collapse me-1"></i>Collapse Extra Slots (Other 3 – Other 10)`
+                    : `<i class="bi bi-arrows-expand me-1"></i>Show All (Other 1 – Other 10)`;
+            });
+
+            // 6. Staged File Summary
+            function updateFileSummary() {
+                let totalFiles = 0;
+                let totalBytes = 0;
+                document.querySelectorAll(".js-file-input").forEach(el => {
+                    for (const f of el.files) {
+                        totalFiles++;
+                        totalBytes += f.size;
+                    }
+                });
+                const box = document.getElementById("selectedFilesSummary");
+                if (totalFiles > 0) {
+                    box.classList.remove("d-none");
+                    box.innerHTML = `<i class="bi bi-paperclip me-1 text-primary"></i><strong>${totalFiles}</strong> file(s) staged for upload across Core &amp; Other 1–10 slots (<strong>${(totalBytes / (1024 * 1024)).toFixed(2)} MB</strong> total).`;
+                } else {
+                    box.classList.add("d-none");
+                }
+            }
+            document.querySelectorAll(".js-file-input").forEach(inp => inp.addEventListener("change", updateFileSummary));
+
+            recalculateTotals();
+        })();
+    </script>
+}

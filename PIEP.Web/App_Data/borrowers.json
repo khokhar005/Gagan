@@ -1,0 +1,166 @@
+[
+  {
+    "CompanyId": 1,
+    "CompanyName": "Chhattisgarh Vidyut Utpadan Nigam Ltd. (CVUNL)",
+    "CinNumber": "U40101CT2008SGC020996",
+    "PanNumber": "AADCC4821M",
+    "Sector": "STATE SECTOR",
+    "StateName": "Chhattisgarh",
+    "RegisteredAddress": "Vidyut Seva Bhawan, Danganiya, Raipur - 492013, Chhattisgarh",
+    "IsActive": true,
+    "CreatedBy": "SYSTEM_SEED",
+    "CreatedOn": "2026-09-12T06:17:41.5612031Z",
+    "ModifiedOn": null,
+    "Delegates": [
+      {
+        "UserId": 101,
+        "CompanyId": 1,
+        "FullName": "Rajeshwar Deshmukh",
+        "Department": "Corporate",
+        "Designation": "Director (Finance) \u0026 Auth Signatory",
+        "EmailId": "dir.finance@cvunl.gov.in",
+        "ContactNo": "\u002B91-98261-44102",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "CHECKER_AUTH",
+        "IsActive": true,
+        "CreatedOn": "2026-09-12T06:17:41.5612031Z"
+      },
+      {
+        "UserId": 102,
+        "CompanyId": 1,
+        "FullName": "Ananya Verma",
+        "Department": "Finance",
+        "Designation": "Dy. General Manager (Project Finance)",
+        "EmailId": "ananya.verma@cvunl.gov.in",
+        "ContactNo": "\u002B91-98261-44119",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "MAKER",
+        "IsActive": true,
+        "CreatedOn": "2026-09-13T06:17:41.5612031Z"
+      },
+      {
+        "UserId": 103,
+        "CompanyId": 1,
+        "FullName": "Prakash Tiwari",
+        "Department": "Project",
+        "Designation": "Chief Engineer (Thermal Projects)",
+        "EmailId": "ce.thermal@cvunl.gov.in",
+        "ContactNo": "\u002B91-98261-44188",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "SUB_DELEGATE",
+        "IsActive": true,
+        "CreatedOn": "2026-09-17T06:17:41.5612031Z"
+      }
+    ]
+  },
+  {
+    "CompanyId": 2,
+    "CompanyName": "SuryaShakti Green Energy Pvt. Ltd. (SPV)",
+    "CinNumber": "U40106RJ2022PTC081472",
+    "PanNumber": "ABBCS7194K",
+    "Sector": "PRIVATE SECTOR",
+    "StateName": "Rajasthan",
+    "RegisteredAddress": "Plot 14, Renewable Energy Park, Tonk Road, Jaipur - 302018, Rajasthan",
+    "IsActive": true,
+    "CreatedBy": "SYSTEM_SEED",
+    "CreatedOn": "2026-08-18T06:17:41.5612031Z",
+    "ModifiedOn": null,
+    "Delegates": [
+      {
+        "UserId": 201,
+        "CompanyId": 2,
+        "FullName": "Vikramaditya Rathore",
+        "Department": "Corporate",
+        "Designation": "Chief Financial Officer (Auth Signatory)",
+        "EmailId": "cfo@suryashaktigreen.in",
+        "ContactNo": "\u002B91-98290-77301",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "CHECKER_AUTH",
+        "IsActive": true,
+        "CreatedOn": "2026-08-18T06:17:41.5612031Z"
+      },
+      {
+        "UserId": 202,
+        "CompanyId": 2,
+        "FullName": "Neha Kulkarni",
+        "Department": "Finance",
+        "Designation": "AVP - Structured Finance",
+        "EmailId": "neha.kulkarni@suryashaktigreen.in",
+        "ContactNo": "\u002B91-98290-77315",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "MAKER",
+        "IsActive": true,
+        "CreatedOn": "2026-08-20T06:17:41.5612031Z"
+      }
+    ]
+  },
+  {
+    "CompanyId": 3,
+    "CompanyName": "Western Grid Transmission Infrastructure Ltd.",
+    "CinNumber": "U40300GJ2021PLC124590",
+    "PanNumber": "AACCW9031R",
+    "Sector": "PRIVATE SECTOR",
+    "StateName": "Gujarat",
+    "RegisteredAddress": "Tower B, GIFT City Financial Zone, Gandhinagar - 382355, Gujarat",
+    "IsActive": true,
+    "CreatedBy": "SYSTEM_SEED",
+    "CreatedOn": "2026-03-11T06:17:41.5612031Z",
+    "ModifiedOn": null,
+    "Delegates": [
+      {
+        "UserId": 301,
+        "CompanyId": 3,
+        "FullName": "Siddharth Mehta",
+        "Department": "Corporate",
+        "Designation": "Managing Director \u0026 Auth Signatory",
+        "EmailId": "md@westerngridtrans.in",
+        "ContactNo": "\u002B91-98250-61200",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "CHECKER_AUTH",
+        "IsActive": true,
+        "CreatedOn": "2026-03-11T06:17:41.5612031Z"
+      },
+      {
+        "UserId": 302,
+        "CompanyId": 3,
+        "FullName": "Karan Joshi",
+        "Department": "Project",
+        "Designation": "VP - Transmission Monitoring",
+        "EmailId": "karan.joshi@westerngridtrans.in",
+        "ContactNo": "\u002B91-98250-61244",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "MAKER",
+        "IsActive": true,
+        "CreatedOn": "2026-03-16T06:17:41.5612031Z"
+      }
+    ]
+  },
+  {
+    "CompanyId": 4,
+    "CompanyName": "Test 1",
+    "CinNumber": "CIN 1",
+    "PanNumber": "PAN 1",
+    "Sector": "PRIVATE SECTOR",
+    "StateName": "Rajasthan",
+    "RegisteredAddress": "Test Address 1",
+    "IsActive": true,
+    "CreatedBy": "Sh. Arvind Kumar Sharma",
+    "CreatedOn": "2026-12-16T06:23:18.695507Z",
+    "ModifiedOn": "2026-12-16T06:24:07.3121072Z",
+    "Delegates": [
+      {
+        "UserId": 303,
+        "CompanyId": 4,
+        "FullName": "ABC",
+        "Department": "Project",
+        "Designation": "Manager",
+        "EmailId": "test@test.com",
+        "ContactNo": "1234567890",
+        "PasswordHash": "DEMO_POC_HASH",
+        "RoleType": "MAKER",
+        "IsActive": true,
+        "CreatedOn": "2026-12-16T06:24:07.3103964Z"
+      }
+    ]
+  }
+]

@@ -1,0 +1,221 @@
+[
+  {
+    "ThreadId": 1,
+    "ProposalId": 2,
+    "StageName": "FASC_SCREENING",
+    "RequestType": "NEW_INFO",
+    "SubjectLine": "CTUIL Final GNA Connectivity \u0026 Evacuation Line Confirmation",
+    "QueryText": "Please submit the signed Final Grant of Connectivity (GNA) letter from CTUIL for 500 MW injection at Fatehgarh-III pooling substation along with bay allocation schedule.",
+    "RaisedByOfficer": 5,
+    "RaisedByOfficerName": "Ms. Ritika Sengupta",
+    "ThreadStatus": "BORROWER_SUBMITTED",
+    "DueDate": "2026-12-20T06:17:41.5612031Z",
+    "CreatedOn": "2026-12-07T06:17:41.5612031Z",
+    "ClosedOn": null,
+    "Batches": [
+      {
+        "BatchId": 1,
+        "ThreadId": 1,
+        "BatchNo": 1,
+        "ResponseRemarks": "CTUIL Final GNA grant letter and Fatehgarh-III bay allocation diagram uploaded and digitally signed by Auth Signatory.",
+        "IsPhysicalSub": false,
+        "MakerUserId": 202,
+        "MakerName": "Neha Kulkarni",
+        "MakerSavedOn": "2026-12-13T06:17:41.5612031Z",
+        "CheckerUserId": 201,
+        "CheckerName": "Vikramaditya Rathore",
+        "CheckerSignedOn": "2026-12-14T06:17:41.5612031Z",
+        "ESignHash": "SHA256-ESIGN-9F8A42C1B7E04D6A88C31E5F",
+        "BatchStatus": "SUBMITTED_TO_PFC",
+        "OfficerRemarks": null,
+        "ReviewedByOfficer": null,
+        "ReviewedByOfficerName": null,
+        "ReviewedOn": null,
+        "AttachedDocIds": [
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "ThreadId": 2,
+    "ProposalId": 2,
+    "StageName": "FASC_SCREENING",
+    "RequestType": "CLARIFICATION",
+    "SubjectLine": "Independent Solar Irradiance P90 Yield \u0026 BESS Degradation Curve",
+    "QueryText": "Kindly provide the third-party Lender\u0027s Independent Engineer (LIE) vetted P75/P90 CUF assessment and 15-year BESS augmentation capex sensitivity in the financial model.",
+    "RaisedByOfficer": 4,
+    "RaisedByOfficerName": "Sh. Deepak Chaturvedi",
+    "ThreadStatus": "OPEN",
+    "DueDate": "2026-12-22T06:17:41.5612031Z",
+    "CreatedOn": "2026-12-12T06:17:41.5612031Z",
+    "ClosedOn": null,
+    "Batches": []
+  },
+  {
+    "ThreadId": 3,
+    "ProposalId": 3,
+    "StageName": "MONITORING",
+    "RequestType": "PENDING_INFO",
+    "SubjectLine": "Q3 FY26 LIE/PMA Progress Certificate \u0026 RoW Compensation Compliance",
+    "QueryText": "Ahead of Tranche-4 disbursement (Rs. 480 Cr.), please submit the Q3 FY26 LIE/PMA physical progress report, LFA end-use utilization certificate, and pending forest/RoW clearance matrix.",
+    "RaisedByOfficer": 5,
+    "RaisedByOfficerName": "Ms. Ritika Sengupta",
+    "ThreadStatus": "CLARIFY",
+    "DueDate": "2026-12-19T06:17:41.5612031Z",
+    "CreatedOn": "2026-12-04T06:17:41.5612031Z",
+    "ClosedOn": null,
+    "Batches": [
+      {
+        "BatchId": 2,
+        "ThreadId": 3,
+        "BatchNo": 1,
+        "ResponseRemarks": "Q3 LIE report submitted; LFA utilization certificate attached for Tranche-3 spend.",
+        "IsPhysicalSub": false,
+        "MakerUserId": 302,
+        "MakerName": "Karan Joshi",
+        "MakerSavedOn": "2026-12-09T06:17:41.5612031Z",
+        "CheckerUserId": 301,
+        "CheckerName": "Siddharth Mehta",
+        "CheckerSignedOn": "2026-12-10T06:17:41.5612031Z",
+        "ESignHash": "SHA256-ESIGN-4B21D90E7F1C3A5B22E90D11",
+        "BatchStatus": "CLARIFY_RETURNED",
+        "OfficerRemarks": "LFA certificate is missing Annexure-B vendor invoice reconciliation for STATCOM supplier. Please resubmit batch.",
+        "ReviewedByOfficer": 5,
+        "ReviewedByOfficerName": "Ms. Ritika Sengupta",
+        "ReviewedOn": "2026-12-12T06:17:41.5612031Z",
+        "AttachedDocIds": [
+          8
+        ]
+      }
+    ]
+  },
+  {
+    "ThreadId": 4,
+    "ProposalId": 3,
+    "StageName": "DETAILED_APPRAISAL",
+    "RequestType": "TRANCHE1_FEE",
+    "SubjectLine": "Execution of Trust \u0026 Retention Account (TRA) Agreement \u0026 Processing Fee",
+    "QueryText": "Submit executed TRA Agreement with State Bank of India along with upfront appraisal fee UTR confirmation.",
+    "RaisedByOfficer": 6,
+    "RaisedByOfficerName": "Sh. Harishankar Iyer",
+    "ThreadStatus": "ACCEPTED_LOGGED",
+    "DueDate": "2026-08-13T06:17:41.5612031Z",
+    "CreatedOn": "2026-07-24T06:17:41.5612031Z",
+    "ClosedOn": "2026-08-06T06:17:41.5612031Z",
+    "Batches": [
+      {
+        "BatchId": 3,
+        "ThreadId": 4,
+        "BatchNo": 1,
+        "ResponseRemarks": "Executed TRA agreement and UTR receipt uploaded.",
+        "IsPhysicalSub": false,
+        "MakerUserId": 302,
+        "MakerName": "Karan Joshi",
+        "MakerSavedOn": "2026-08-03T06:17:41.5612031Z",
+        "CheckerUserId": 301,
+        "CheckerName": "Siddharth Mehta",
+        "CheckerSignedOn": "2026-08-04T06:17:41.5612031Z",
+        "ESignHash": "SHA256-ESIGN-7C11A58D2E9B04F3AA6210C4",
+        "BatchStatus": "ACCEPTED",
+        "OfficerRemarks": "Verified and logged in Legal Vault.",
+        "ReviewedByOfficer": 6,
+        "ReviewedByOfficerName": "Sh. Harishankar Iyer",
+        "ReviewedOn": "2026-08-06T06:17:41.5612031Z",
+        "AttachedDocIds": [
+          6
+        ]
+      }
+    ]
+  },
+  {
+    "ThreadId": 5,
+    "ProposalId": 1,
+    "StageName": "FASC_SCREENING",
+    "RequestType": "CLARIFICATION",
+    "SubjectLine": "Promoted from Chat (#4): EA Unit has marked CVUNL Korba Phase-II as ACCEPTED. Pending Project U...",
+    "QueryText": "[Promoted from INTERNAL_PFC Chat Message #4 sent by Sh. Deepak Chaturvedi on 14 Dec 2026 11:47 AM]\n\nEA Unit has marked CVUNL Korba Phase-II as ACCEPTED. Pending Project Unit technical verification to auto-generate the Proposal Number (P/010003).",
+    "RaisedByOfficer": 1,
+    "RaisedByOfficerName": "Sh. Arvind Kumar Sharma",
+    "ThreadStatus": "OPEN",
+    "DueDate": "2026-12-23T06:29:11.7113665Z",
+    "CreatedOn": "2026-12-16T06:29:11.7176512Z",
+    "ClosedOn": null,
+    "Batches": []
+  },
+  {
+    "ThreadId": 6,
+    "ProposalId": 5,
+    "StageName": "FASC_SCREENING",
+    "RequestType": "NEW_INFO",
+    "SubjectLine": "Query letter 1",
+    "QueryText": "1. land details\r\n2. cost details\r\n3. RoW status\r\n4. PPAs",
+    "RaisedByOfficer": 3,
+    "RaisedByOfficerName": "Sh. Sanjay Malhotra",
+    "ThreadStatus": "ACCEPTED_LOGGED",
+    "DueDate": "2026-12-23T00:00:00",
+    "CreatedOn": "2026-12-16T11:50:56.9079216Z",
+    "ClosedOn": "2026-12-16T11:55:07.4099326Z",
+    "Batches": [
+      {
+        "BatchId": 1,
+        "ThreadId": 6,
+        "BatchNo": 1,
+        "ResponseRemarks": "details as requested are attached\r\n\r\nsdf\r\ns\n[Checker Sign-Off Note]: ok",
+        "IsPhysicalSub": true,
+        "MakerUserId": 202,
+        "MakerName": "Neha Kulkarni",
+        "MakerSavedOn": "2026-12-16T11:52:40.7592298Z",
+        "CheckerUserId": 201,
+        "CheckerName": "Vikramaditya Rathore",
+        "CheckerSignedOn": "2026-12-16T11:52:56.1287885Z",
+        "ESignHash": "SHA256-ESIGN-4305005339E4838FE75731CA",
+        "BatchStatus": "CLARIFY_RETURNED",
+        "OfficerRemarks": "submit updated details as on date",
+        "ReviewedByOfficer": 3,
+        "ReviewedByOfficerName": "Sh. Sanjay Malhotra",
+        "ReviewedOn": "2026-12-16T11:54:18.954376Z",
+        "AttachedDocIds": [
+          19
+        ]
+      },
+      {
+        "BatchId": 2,
+        "ThreadId": 6,
+        "BatchNo": 2,
+        "ResponseRemarks": "updated details attached\n[Checker Sign-Off Note]: ok",
+        "IsPhysicalSub": false,
+        "MakerUserId": 202,
+        "MakerName": "Neha Kulkarni",
+        "MakerSavedOn": "2026-12-16T11:54:43.5803281Z",
+        "CheckerUserId": 201,
+        "CheckerName": "Vikramaditya Rathore",
+        "CheckerSignedOn": "2026-12-16T11:54:51.8487909Z",
+        "ESignHash": "SHA256-ESIGN-3B9D3FB59D4D4605374D870D",
+        "BatchStatus": "ACCEPTED",
+        "OfficerRemarks": "ok accepted",
+        "ReviewedByOfficer": 3,
+        "ReviewedByOfficerName": "Sh. Sanjay Malhotra",
+        "ReviewedOn": "2026-12-16T11:55:07.4099323Z",
+        "AttachedDocIds": [
+          20
+        ]
+      }
+    ]
+  },
+  {
+    "ThreadId": 7,
+    "ProposalId": 5,
+    "StageName": "FASC_SCREENING",
+    "RequestType": "CLARIFICATION",
+    "SubjectLine": "Promoted from Chat (#12): hello",
+    "QueryText": "[Promoted from BORROWER_PFC Chat Message #12 sent by Sh. Sanjay Malhotra on 16 Dec 2026 05:26 PM]\n\nhello",
+    "RaisedByOfficer": 3,
+    "RaisedByOfficerName": "Sh. Sanjay Malhotra",
+    "ThreadStatus": "OPEN",
+    "DueDate": "2026-12-23T11:56:49.4622114Z",
+    "CreatedOn": "2026-12-16T11:56:49.4637013Z",
+    "ClosedOn": null,
+    "Batches": []
+  }
+]

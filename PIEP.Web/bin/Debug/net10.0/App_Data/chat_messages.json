@@ -1,0 +1,239 @@
+[
+  {
+    "MessageId": 1,
+    "ProposalId": 2,
+    "LinkedThreadId": 1,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 5,
+    "SenderName": "Ms. Ritika Sengupta",
+    "SenderRole": "Project_Officer",
+    "MessageText": "Dear Team SuryaShakti, we received your CTUIL GNA submission batch. Could you also confirm if the 100 MWh BESS OEM warranty addendum is ready for FASC review?",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-15T12:17:41.5612031Z",
+    "IpAddress": "10.24.14.88",
+    "ReadBy": [
+      {
+        "ReceiptId": 1,
+        "MessageId": 1,
+        "ReaderType": "BORROWER",
+        "ReaderId": 202,
+        "ReaderName": "Neha Kulkarni",
+        "ReadOn": "2026-12-15T13:17:41.5612031Z"
+      }
+    ]
+  },
+  {
+    "MessageId": 2,
+    "ProposalId": 2,
+    "LinkedThreadId": 1,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "BORROWER",
+    "SenderId": 202,
+    "SenderName": "Neha Kulkarni",
+    "SenderRole": "BorrowerMaker",
+    "MessageText": "Good morning Ma\u0027am. Yes, our technical team is finalizing the Tier-1 BESS degradation schedule with the LIE; our CFO will e-sign and upload it under Query #2 by tomorrow afternoon.",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-15T14:17:41.5612031Z",
+    "IpAddress": "103.54.18.21",
+    "ReadBy": [
+      {
+        "ReceiptId": 2,
+        "MessageId": 2,
+        "ReaderType": "PFC_OFFICER",
+        "ReaderId": 5,
+        "ReaderName": "Ms. Ritika Sengupta",
+        "ReadOn": "2026-12-15T15:17:41.5612031Z"
+      }
+    ]
+  },
+  {
+    "MessageId": 3,
+    "ProposalId": 2,
+    "LinkedThreadId": null,
+    "ChannelType": "INTERNAL_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 4,
+    "SenderName": "Sh. Deepak Chaturvedi",
+    "SenderRole": "EA_Officer",
+    "MessageText": "@Ritika - EA note is ready for Online FASC agenda. Once P90 yield and BESS augmentation capex numbers are confirmed, we can push for FASC shortlisting.",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-15T20:17:41.5612031Z",
+    "IpAddress": "10.24.14.62",
+    "ReadBy": [
+      {
+        "ReceiptId": 3,
+        "MessageId": 3,
+        "ReaderType": "PFC_OFFICER",
+        "ReaderId": 5,
+        "ReaderName": "Ms. Ritika Sengupta",
+        "ReadOn": "2026-12-15T21:17:41.5612031Z"
+      }
+    ]
+  },
+  {
+    "MessageId": 4,
+    "ProposalId": 1,
+    "LinkedThreadId": 5,
+    "ChannelType": "INTERNAL_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 4,
+    "SenderName": "Sh. Deepak Chaturvedi",
+    "SenderRole": "EA_Officer",
+    "MessageText": "EA Unit has marked CVUNL Korba Phase-II as ACCEPTED. Pending Project Unit technical verification to auto-generate the Proposal Number (P/010003).",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-14T06:17:41.5612031Z",
+    "IpAddress": "10.24.14.62",
+    "ReadBy": [
+      {
+        "ReceiptId": 1,
+        "MessageId": 4,
+        "ReaderType": "PFC_OFFICER",
+        "ReaderId": 1,
+        "ReaderName": "Sh. Arvind Kumar Sharma",
+        "ReadOn": "2026-12-16T06:28:48.0559036Z"
+      }
+    ]
+  },
+  {
+    "MessageId": 5,
+    "ProposalId": 3,
+    "LinkedThreadId": 3,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "BORROWER",
+    "SenderId": 302,
+    "SenderName": "Karan Joshi",
+    "SenderRole": "BorrowerMaker",
+    "MessageText": "Noted Ma\u0027am. We have requested the LFA to append Annexure-B STATCOM vendor invoice reconciliation and will submit Batch #2 shortly.",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-13T06:17:41.5612031Z",
+    "IpAddress": "122.170.44.19",
+    "ReadBy": []
+  },
+  {
+    "MessageId": 6,
+    "ProposalId": 1,
+    "LinkedThreadId": null,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 1,
+    "SenderName": "Sh. Arvind Kumar Sharma",
+    "SenderRole": "ED_Projects",
+    "MessageText": "hi",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-16T06:28:54.8939913Z",
+    "IpAddress": "::1",
+    "ReadBy": []
+  },
+  {
+    "MessageId": 7,
+    "ProposalId": 1,
+    "LinkedThreadId": null,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 1,
+    "SenderName": "Sh. Arvind Kumar Sharma",
+    "SenderRole": "ED_Projects",
+    "MessageText": "hi",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-16T06:29:04.4822822Z",
+    "IpAddress": "::1",
+    "ReadBy": []
+  },
+  {
+    "MessageId": 8,
+    "ProposalId": 1,
+    "LinkedThreadId": null,
+    "ChannelType": "INTERNAL_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 1,
+    "SenderName": "Sh. Arvind Kumar Sharma",
+    "SenderRole": "ED_Projects",
+    "MessageText": "hi",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-16T06:29:17.6661376Z",
+    "IpAddress": "::1",
+    "ReadBy": []
+  },
+  {
+    "MessageId": 9,
+    "ProposalId": 1,
+    "LinkedThreadId": null,
+    "ChannelType": "INTERNAL_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 1,
+    "SenderName": "Sh. Arvind Kumar Sharma",
+    "SenderRole": "ED_Projects",
+    "MessageText": "hello user",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-16T06:30:05.0263525Z",
+    "IpAddress": "::1",
+    "ReadBy": []
+  },
+  {
+    "MessageId": 10,
+    "ProposalId": 4,
+    "LinkedThreadId": null,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "BORROWER",
+    "SenderId": 202,
+    "SenderName": "Neha Kulkarni",
+    "SenderRole": "BorrowerMaker",
+    "MessageText": "Sir, i would like to connect for faster appraisal of my project, if you are having any queries, please feel free to ask on this messaging platform also",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-16T06:33:52.4530707Z",
+    "IpAddress": "::1",
+    "ReadBy": [
+      {
+        "ReceiptId": 1,
+        "MessageId": 10,
+        "ReaderType": "PFC_OFFICER",
+        "ReaderId": 5,
+        "ReaderName": "Ms. Ritika Sengupta",
+        "ReadOn": "2026-12-16T07:05:41.3306555Z"
+      }
+    ]
+  },
+  {
+    "MessageId": 11,
+    "ProposalId": 4,
+    "LinkedThreadId": null,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 5,
+    "SenderName": "Ms. Ritika Sengupta",
+    "SenderRole": "Project_Officer",
+    "MessageText": "Thank you for reaching out to us, let\u0027s schedule a meeting at 4:00PM today evening to discuss the things on this format communication channel",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-16T07:06:21.0869694Z",
+    "IpAddress": "::1",
+    "ReadBy": []
+  },
+  {
+    "MessageId": 12,
+    "ProposalId": 5,
+    "LinkedThreadId": 7,
+    "ChannelType": "BORROWER_PFC",
+    "SenderType": "PFC_OFFICER",
+    "SenderId": 3,
+    "SenderName": "Sh. Sanjay Malhotra",
+    "SenderRole": "HOU",
+    "MessageText": "hello",
+    "AttachmentDocId": null,
+    "AttachmentFileName": null,
+    "SentOn": "2026-12-16T11:56:43.8899273Z",
+    "IpAddress": "::1",
+    "ReadBy": []
+  }
+]

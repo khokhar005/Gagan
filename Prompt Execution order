@@ -1,0 +1,10 @@
+Recommended Execution Order in Antigravity
+Save POC_BLUEPRINT.md in the root and 01_PIEP_SCHEMA_DDL.sql + 02_PKG_PIEP_CORE.sql in /Database/.
+
+Run Updated Prompt 1 → Launch app and confirm the Dashboard, Role Switcher, and 3 seeded proposals load.
+
+Run Updated Prompt 2 → Test creating a proposal, dual-unit approval (P/010001), and one Maker→Checker→Officer query loop.
+
+Run Updated Prompt 3 → Test live SignalR chat across two browser tabs (one set to BorrowerMaker, one to Project_Officer), upload a >25 MB test file, and print the One-Pager.
+
+Run Prompt 4 → Final polish and one-click demo reset.

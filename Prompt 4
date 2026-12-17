@@ -1,0 +1,7 @@
+Perform an enterprise polish pass on the PIEP POC without breaking any existing functionality:
+
+Audit Trail Timeline: Add an Audit History tab inside each Proposal Workspace rendering PIEP_AUDIT_LOGS in a clean chronological timeline (Timestamp, Role, Action, Old Value → New Value).
+
+Demo Control Panel: Add a subtle "Reset Demo Data" button inside the top-bar Demo Role Switcher dropdown that wipes /App_Data/*.json and re-seeds the 3 initial PFC sample projects cleanly so the demo can be re-run from scratch in one click.
+
+UI & Validation Polish: Ensure all AJAX POST calls include Anti-Forgery tokens, add clear toast notifications (Bootstrap Toasts) for every workflow action, verify responsive layout on desktop and tablet screens, and ensure zero console errors or unhandled exceptions across all roles. Run dotnet build and confirm clean startup.

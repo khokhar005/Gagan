@@ -1,0 +1,432 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Executive Dashboard";
+    ViewData["PageHeading"] = "Executive Portfolio Dashboard";
+
+    string StageBadgeClass(ProposalStage stage) => stage switch
+    {
+        ProposalStage.ED_ROUTED or ProposalStage.HOU_REVIEW => "stage-ed-routed",
+        ProposalStage.FASC_SCREENING or ProposalStage.FASC_SHORTLISTED or ProposalStage.DETAILED_APPRAISAL => "stage-fasc",
+        ProposalStage.ACTIVE_MONITORING or ProposalStage.SANCTIONED => "stage-monitoring",
+        ProposalStage.REGISTERED => "stage-registered",
+        ProposalStage.REJECTED or ProposalStage.REVISION_REQ => "stage-rejected",
+        _ => "stage-default"
+    };
+
+    string UnitPillClass(ReviewStatus status) => status switch
+    {
+        ReviewStatus.ACCEPTED => "unit-accepted",
+        ReviewStatus.REVISE => "unit-revise",
+        ReviewStatus.REJECTED => "unit-rejected",
+        _ => "unit-pending"
+    };
+
+    string UnitSymbol(ReviewStatus status) => status switch
+    {
+        ReviewStatus.ACCEPTED => "bi-check-circle-fill",
+        ReviewStatus.REVISE => "bi-arrow-repeat",
+        ReviewStatus.REJECTED => "bi-x-circle-fill",
+        _ => "bi-hourglass-split"
+    };
+
+    string TechDisplay(TechnologyType tech) => tech switch
+    {
+        TechnologyType.CONVENTIONAL => "Conventional Thermal",
+        TechnologyType.SOLAR_WIND => "Solar / Wind Hybrid",
+        TechnologyType.NEW_TECH_BDU => "New Tech (BDU)",
+        _ => tech.ToString()
+    };
+}
+
+<!-- Executive Welcome Banner -->
+<section class="piep-banner mb-4">
+    <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="badge bg-warning text-dark fw-semibold" style="font-size:0.72rem;">
+                    <i class="bi bi-person-workspace me-1"></i>@Model.CurrentUser.RoleLabel
+                </span>
+                <span class="text-white-50 small">@Model.CurrentUser.UnitOrOrganization</span>
+            </div>
+            <h2 class="h4 fw-bold mb-1">Welcome, @Model.CurrentUser.FullName</h2>
+            <p class="mb-0 text-white-50 small">@Model.CurrentUser.ScopeSummary</p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+            <div class="d-inline-flex flex-wrap gap-2 justify-content-lg-end">
+                <div class="px-3 py-2 rounded-3" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);">
+                    <div class="small text-white-50" style="font-size:0.68rem;">TOTAL AMOUNT SOUGHT</div>
+                    <div class="fw-bold tabular-nums">&#8377;@Model.TotalAmountSoughtCr.ToString("N2") Cr.</div>
+                </div>
+                <div class="px-3 py-2 rounded-3" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15);">
+                    <div class="small text-white-50" style="font-size:0.68rem;">TOTAL DISBURSED</div>
+                    <div class="fw-bold tabular-nums text-info">&#8377;@Model.TotalDisbursedCr.ToString("N2") Cr.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 4 Executive KPI Cards -->
+<section class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card" style="--kpi-accent: #134074; cursor:pointer;" id="kpiTotalProposals" title="Click to show all proposals">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Total Proposals</div>
+                    <div class="kpi-value tabular-nums">@Model.TotalProposals</div>
+                    <div class="kpi-sub">
+                        <span class="text-primary fw-semibold">@Model.OnlineFascCount Online FASC</span> &middot;
+                        @Model.ActiveMonitoringCount Monitoring
+                    </div>
+                </div>
+                <div class="kpi-icon" style="background:#EFF6FF; color:#134074;">
+                    <i class="bi bi-briefcase-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card" style="--kpi-accent: #D97706; cursor:pointer;" id="kpiPendingDual" title="Click to filter Pending Dual-Approval proposals">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Pending Dual-Approval</div>
+                    <div class="kpi-value tabular-nums">@Model.PendingDualApproval</div>
+                    <div class="kpi-sub">
+                        Awaiting EA &amp; Project Unit sign-off for <code>P/XXXXXX</code>
+                    </div>
+                </div>
+                <div class="kpi-icon" style="background:#FEF3C7; color:#B45309;">
+                    <i class="bi bi-shield-exclamation"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card" style="--kpi-accent: #DC2626; cursor:pointer;" id="kpiOpenQueries" title="Click to filter proposals with Open Queries">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Open Queries</div>
+                    <div class="kpi-value tabular-nums">@Model.OpenQueries</div>
+                    <div class="kpi-sub">
+                        Active FASC, Appraisal &amp; Monitoring threads
+                    </div>
+                </div>
+                <div class="kpi-icon" style="background:#FEE2E2; color:#B91C1C;">
+                    <i class="bi bi-chat-square-dots-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="kpi-card" style="--kpi-accent: #059669;">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="kpi-label">Sanctioned Portfolio (Cr.)</div>
+                    <div class="kpi-value tabular-nums">&#8377;@Model.SanctionedPortfolioCr.ToString("N2")</div>
+                    <div class="kpi-sub">
+                        Disbursed: <span class="text-success fw-semibold tabular-nums">&#8377;@Model.TotalDisbursedCr.ToString("N2") Cr.</span>
+                    </div>
+                </div>
+                <div class="kpi-icon" style="background:#DCFCE7; color:#047857;">
+                    <i class="bi bi-currency-rupee"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Filterable Proposals DataTable Card -->
+<section class="piep-card">
+    <div class="piep-card-header">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h3 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                    <i class="bi bi-table me-2 text-primary"></i>Power-Sector Loan Proposals Registry
+                </h3>
+                <div class="text-muted small">Live portfolio sourced from <code>/App_Data/proposals.json</code> &amp; <code>queries.json</code></div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <a asp-controller="Proposals" asp-action="Create" class="btn btn-sm btn-success fw-semibold">
+                    <i class="bi bi-plus-circle me-1"></i>New Loan Proposal
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="resetFiltersBtn">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Filters
+                </button>
+                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="offcanvas" data-bs-target="#emailAlertsDrawer">
+                    <i class="bi bi-envelope-paper me-1"></i>Workflow Emails (@Model.SimulatedEmailCount)
+                </button>
+            </div>
+        </div>
+
+        <!-- Corporate Multi-Facet Filter Bar -->
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3 col-sm-6">
+                <label for="filterStage" class="form-label small fw-semibold text-muted mb-1">Workflow Stage</label>
+                <select id="filterStage" class="form-select form-select-sm">
+                    <option value="">All Stages</option>
+                    @foreach (var st in Model.AvailableStages)
+                    {
+                        <option value="@st">@st.Replace("_", " ")</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <label for="filterTech" class="form-label small fw-semibold text-muted mb-1">Technology Route</label>
+                <select id="filterTech" class="form-select form-select-sm">
+                    <option value="">All Technologies</option>
+                    @foreach (var t in Model.AvailableTechnologies)
+                    {
+                        <option value="@t">@t.Replace("_", " ")</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <label for="filterSector" class="form-label small fw-semibold text-muted mb-1">Borrower Sector</label>
+                <select id="filterSector" class="form-select form-select-sm">
+                    <option value="">All Sectors</option>
+                    @foreach (var sec in Model.AvailableSectors)
+                    {
+                        <option value="@sec">@sec</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <label for="filterQuick" class="form-label small fw-semibold text-muted mb-1">Quick Operational View</label>
+                <select id="filterQuick" class="form-select form-select-sm">
+                    <option value="">All Proposals</option>
+                    <option value="PENDING_DUAL">Pending Dual-Approval Only</option>
+                    <option value="ONLINE_FASC">Online FASC (Solar/Wind) Only</option>
+                    <option value="OPEN_QUERIES">With Open Queries</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="p-3">
+        <div class="table-responsive">
+            <table id="proposalsDataTable" class="table table-piep align-middle mb-0 w-100">
+                <thead>
+                <tr>
+                    <th>Proposal / Loan No.</th>
+                    <th>Project &amp; Borrower</th>
+                    <th>Technology &amp; Route</th>
+                    <th class="text-end">Sought / Sanctioned (&#8377; Cr.)</th>
+                    <th>Current Stage</th>
+                    <th>Dual-Unit Gate</th>
+                    <th class="text-center">Queries</th>
+                    <th class="text-end">Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var item in Model.Proposals)
+                {
+                    <tr data-stage="@item.CurrentStage"
+                        data-tech="@item.TechnologyType"
+                        data-sector="@item.Sector"
+                        data-pending-dual="@(item.IsPendingDualApproval ? "Y" : "N")"
+                        data-online-fasc="@(item.IsOnlineFasc ? "Y" : "N")"
+                        data-open-queries="@item.OpenQueryCount">
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(item.ProposalNo))
+                            {
+                                <div class="fw-bold text-primary tabular-nums">@item.ProposalNo</div>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                    <i class="bi bi-clock-history me-1"></i>Pending P/No.
+                                </span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(item.LoanNo))
+                            {
+                                <div class="text-muted small tabular-nums" style="font-size:0.74rem;">@item.LoanNo</div>
+                            }
+                            <div class="text-muted" style="font-size:0.71rem;">
+                                Recd: @item.ReceiptDate.ToLocalTime().ToString("dd MMM yyyy")
+                            </div>
+                        </td>
+                        <td style="min-width: 260px;">
+                            <a asp-controller="Proposals" asp-action="Details" asp-route-id="@item.ProposalId"
+                               class="fw-semibold text-decoration-none d-block" style="color: var(--pfc-navy);">
+                                @item.ProjectName
+                            </a>
+                            <div class="small text-muted mt-1">
+                                <i class="bi bi-building me-1"></i>@item.CompanyName
+                            </div>
+                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                <span class="badge bg-light text-secondary border" style="font-size:0.68rem;">@item.StateName</span>
+                                <span class="badge bg-light text-secondary border" style="font-size:0.68rem;">@item.Sector</span>
+                                <span class="badge bg-light text-secondary border" style="font-size:0.68rem;">
+                                    <i class="bi bi-person me-1"></i>@item.AssignedOfficerName
+                                </span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold small" style="color: var(--pfc-navy);">@TechDisplay(item.TechnologyType)</div>
+                            <div class="text-muted" style="font-size:0.73rem;">@item.SchemeType</div>
+                            @if (item.IsOnlineFasc)
+                            {
+                                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mt-1" style="font-size:0.68rem;">
+                                    <i class="bi bi-lightning-fill me-1"></i>Online FASC Route
+                                </span>
+                            }
+                            else if (item.TechnologyType == TechnologyType.NEW_TECH_BDU)
+                            {
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle mt-1" style="font-size:0.68rem;">
+                                    <i class="bi bi-diagram-3 me-1"></i>ED (BDU) &rarr; HOU
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle mt-1" style="font-size:0.68rem;">
+                                    <i class="bi bi-signpost-split me-1"></i>ED (Projects)
+                                </span>
+                            }
+                        </td>
+                        <td class="text-end tabular-nums">
+                            <div class="fw-bold" style="color: var(--pfc-navy);">&#8377;@item.AmountSoughtCr.ToString("N2")</div>
+                            <div class="small @(item.SanctionedLoanCr > 0 ? "text-success fw-semibold" : "text-muted")" style="font-size:0.74rem;">
+                                @(item.SanctionedLoanCr > 0 ? $"Sanc: ₹{item.SanctionedLoanCr:N2}" : $"Cost: ₹{item.ProposalCostCr:N2}")
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge-stage @StageBadgeClass(item.CurrentStage)">
+                                @item.CurrentStage.ToString().Replace("_", " ")
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-column gap-1">
+                                <span class="unit-pill @UnitPillClass(item.EaReviewStatus)">
+                                    <i class="bi @UnitSymbol(item.EaReviewStatus)"></i> EA: @item.EaReviewStatus
+                                </span>
+                                <span class="unit-pill @UnitPillClass(item.ProjectReviewStatus)">
+                                    <i class="bi @UnitSymbol(item.ProjectReviewStatus)"></i> Proj: @item.ProjectReviewStatus
+                                </span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            @if (item.OpenQueryCount > 0)
+                            {
+                                <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                                    @item.OpenQueryCount Open
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                    0 Open
+                                </span>
+                            }
+                            <div class="text-muted mt-1" style="font-size:0.7rem;">
+                                @item.DocumentCount Docs &middot; @item.ChatMessageCount Chats
+                            </div>
+                        </td>
+                        <td class="text-end">
+                            <a asp-controller="Proposals" asp-action="Details" asp-route-id="@item.ProposalId"
+                               class="btn btn-sm btn-outline-primary text-nowrap">
+                                <i class="bi bi-window-sidebar me-1"></i>Workspace
+                            </a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            "use strict";
+
+            const $stage = $("#filterStage");
+            const $tech = $("#filterTech");
+            const $sector = $("#filterSector");
+            const $quick = $("#filterQuick");
+
+            let dt = null;
+
+            function matchesRowFilters(rowNode) {
+                const $tr = $(rowNode);
+                const stageVal = $stage.val();
+                const techVal = $tech.val();
+                const sectorVal = $sector.val();
+                const quickVal = $quick.val();
+
+                if (stageVal && $tr.attr("data-stage") !== stageVal) return false;
+                if (techVal && $tr.attr("data-tech") !== techVal) return false;
+                if (sectorVal && $tr.attr("data-sector") !== sectorVal) return false;
+
+                if (quickVal === "PENDING_DUAL" && $tr.attr("data-pending-dual") !== "Y") return false;
+                if (quickVal === "ONLINE_FASC" && $tr.attr("data-online-fasc") !== "Y") return false;
+                if (quickVal === "OPEN_QUERIES" && parseInt($tr.attr("data-open-queries") || "0", 10) <= 0) return false;
+
+                return true;
+            }
+
+            if ($.fn.DataTable) {
+                $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                    if (settings.nTable.id !== "proposalsDataTable") return true;
+                    const rowNode = settings.aoData[dataIndex].nTr;
+                    return matchesRowFilters(rowNode);
+                });
+
+                dt = $("#proposalsDataTable").DataTable({
+                    pageLength: 10,
+                    order: [],
+                    language: {
+                        search: "",
+                        searchPlaceholder: "Search proposal no., project, borrower, state...",
+                        emptyTable: "No proposals match the selected filters."
+                    },
+                    columnDefs: [
+                        { orderable: false, targets: [5, 7] }
+                    ]
+                });
+            }
+
+            function triggerFilter() {
+                if (dt) {
+                    dt.draw();
+                } else {
+                    $("#proposalsDataTable tbody tr").each(function () {
+                        $(this).toggle(matchesRowFilters(this));
+                    });
+                }
+            }
+
+            $stage.on("change", triggerFilter);
+            $tech.on("change", triggerFilter);
+            $sector.on("change", triggerFilter);
+            $quick.on("change", triggerFilter);
+
+            $("#resetFiltersBtn").on("click", function () {
+                $stage.val("");
+                $tech.val("");
+                $sector.val("");
+                $quick.val("");
+                if (dt) {
+                    dt.search("");
+                }
+                triggerFilter();
+            });
+
+            // Interactive KPI Card Quick-Filters
+            $("#kpiTotalProposals").on("click", function () {
+                $("#resetFiltersBtn").trigger("click");
+            });
+            $("#kpiPendingDual").on("click", function () {
+                $stage.val(""); $tech.val(""); $sector.val("");
+                $quick.val("PENDING_DUAL").trigger("change");
+            });
+            $("#kpiOpenQueries").on("click", function () {
+                $stage.val(""); $tech.val(""); $sector.val("");
+                $quick.val("OPEN_QUERIES").trigger("change");
+            });
+        })();
+    </script>
+}

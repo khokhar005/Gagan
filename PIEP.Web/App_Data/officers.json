@@ -1,0 +1,68 @@
+[
+  {
+    "OfficerId": 1,
+    "EmpCode": "PFC0101",
+    "FullName": "B S Arunachalam",
+    "UnitName": "PROJECT",
+    "DesignationRole": "ED",
+    "EmailId": "ed.projects@pfcindia.com",
+    "ReportingEmpCode": null,
+    "IsActive": true,
+    "LastSyncedOn": "2026-12-16T06:17:41.5612031Z"
+  },
+  {
+    "OfficerId": 2,
+    "EmpCode": "PFC0102",
+    "FullName": "Ali Shah",
+    "UnitName": "EA",
+    "DesignationRole": "ED",
+    "EmailId": "ed.ea@pfcindia.com",
+    "ReportingEmpCode": null,
+    "IsActive": true,
+    "LastSyncedOn": "2026-12-16T06:17:41.5612031Z"
+  },
+  {
+    "OfficerId": 3,
+    "EmpCode": "PFC0204",
+    "FullName": "B Praveen",
+    "UnitName": "PROJECT",
+    "DesignationRole": "HOU",
+    "EmailId": "hou.projects@pfcindia.com",
+    "ReportingEmpCode": "PFC0101",
+    "IsActive": true,
+    "LastSyncedOn": "2026-12-16T06:17:41.5612031Z"
+  },
+  {
+    "OfficerId": 4,
+    "EmpCode": "PFC0312",
+    "FullName": "Ilas Khairnar",
+    "UnitName": "EA",
+    "DesignationRole": "DEALING_OFFICER",
+    "EmailId": "ea.appraisal@pfcindia.com",
+    "ReportingEmpCode": "PFC0204",
+    "IsActive": true,
+    "LastSyncedOn": "2026-12-16T06:17:41.5612031Z"
+  },
+  {
+    "OfficerId": 5,
+    "EmpCode": "PFC0348",
+    "FullName": "Gagandeep",
+    "UnitName": "PROJECT",
+    "DesignationRole": "DEALING_OFFICER",
+    "EmailId": "proj.officer@pfcindia.com",
+    "ReportingEmpCode": "PFC0204",
+    "IsActive": true,
+    "LastSyncedOn": "2026-12-16T06:17:41.5612031Z"
+  },
+  {
+    "OfficerId": 6,
+    "EmpCode": "PFC0409",
+    "FullName": "Sidharth Dahiya",
+    "UnitName": "LEGAL",
+    "DesignationRole": "LEGAL_OFFICER",
+    "EmailId": "legal.unit@pfcindia.com",
+    "ReportingEmpCode": "PFC0101",
+    "IsActive": true,
+    "LastSyncedOn": "2026-12-16T06:17:41.5612031Z"
+  }
+]

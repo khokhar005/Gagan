@@ -1,0 +1,331 @@
+@{
+    var currentUser = ViewData["CurrentUser"] as DemoUserContext ?? new DemoUserContext
+    {
+        Role = DemoRole.ED_Projects,
+        RoleLabel = "ED (Projects)",
+        FullName = "Sh. Arvind Kumar Sharma",
+        Designation = "Executive Director (Projects)",
+        UnitOrOrganization = "PFC Corporate Office",
+        IsPfcInternal = true
+    };
+    var allRoles = ViewData["AllDemoRoles"] as IReadOnlyList<DemoUserContext> ?? Array.Empty<DemoUserContext>();
+    var emailCount = ViewData["SimulatedEmailCount"] is int cnt ? cnt : 0;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard";
+    var currentPath = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var initials = string.Join("", currentUser.FullName
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Where(p => !p.EndsWith('.'))
+        .Take(2)
+        .Select(p => char.ToUpperInvariant(p[0])));
+    if (string.IsNullOrEmpty(initials)) initials = "PF";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - PFC PIEP</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+<div class="piep-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="piep-sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Corporate PFC Navy Sidebar -->
+    <aside class="piep-sidebar" id="piepSidebar" aria-label="Main Navigation">
+        <a asp-controller="Dashboard" asp-action="Index" class="piep-sidebar-brand">
+            <div class="piep-brand-mark" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" fill="#FFFFFF" />
+                </svg>
+            </div>
+            <div class="piep-brand-text">
+                <div class="piep-brand-title">PFC · PIEP</div>
+                <div class="piep-brand-subtitle">Maharatna CPSE Portal</div>
+            </div>
+        </a>
+
+        <nav class="piep-sidebar-nav">
+            <div class="piep-nav-section">Executive Overview</div>
+            <a asp-controller="Dashboard" asp-action="Index"
+               class="piep-nav-link @(currentController == "Dashboard" ? "active" : "")">
+                <i class="bi bi-speedometer2"></i>
+                <span class="piep-nav-text">Executive Dashboard</span>
+            </a>
+
+            <div class="piep-nav-section">Origination &amp; Appraisal</div>
+            <a asp-controller="Onboarding" asp-action="Index"
+               class="piep-nav-link @(currentController == "Onboarding" ? "active" : "")">
+                <i class="bi bi-building-check"></i>
+                <span class="piep-nav-text">Borrower Onboarding</span>
+                <span class="piep-nav-badge">Grid</span>
+            </a>
+            <a asp-controller="Proposals" asp-action="Create"
+               class="piep-nav-link @(currentController == "Proposals" && (ViewContext.RouteData.Values["action"]?.ToString() == "Create") ? "active" : "")">
+                <i class="bi bi-file-earmark-plus"></i>
+                <span class="piep-nav-text">New Loan Application</span>
+            </a>
+            <a href="@Url.Action("Details", "Proposals", new { id = 1 })#tab-dualunit"
+               class="piep-nav-link">
+                <i class="bi bi-shield-check"></i>
+                <span class="piep-nav-text">Dual-Unit Review Gate</span>
+            </a>
+            <a href="@Url.Action("Details", "Proposals", new { id = 2 })#tab-queries"
+               class="piep-nav-link">
+                <i class="bi bi-chat-left-text"></i>
+                <span class="piep-nav-text">Query-Response Loop</span>
+            </a>
+
+            <div class="piep-nav-section">Monitoring &amp; Vault</div>
+            <a href="@Url.Action("Details", "Proposals", new { id = 3 })#tab-documents"
+               class="piep-nav-link">
+                <i class="bi bi-folder2-open"></i>
+                <span class="piep-nav-text">Document Vault</span>
+            </a>
+            <a asp-controller="OnePager" asp-action="Index"
+               class="piep-nav-link @(currentController == "OnePager" ? "active" : "")">
+                <i class="bi bi-search"></i>
+                <span class="piep-nav-text">Project One-Pager</span>
+            </a>
+            <a asp-controller="Handover" asp-action="Index"
+               class="piep-nav-link @(currentController == "Handover" ? "active" : "")">
+                <i class="bi bi-arrow-left-right"></i>
+                <span class="piep-nav-text">Officer Handover</span>
+            </a>
+
+            <div class="piep-nav-section">Governance &amp; Alerts</div>
+            <a href="#" class="piep-nav-link" data-bs-toggle="offcanvas" data-bs-target="#emailAlertsDrawer">
+                <i class="bi bi-envelope-paper"></i>
+                <span class="piep-nav-text">Sent Emails Log</span>
+                <span class="piep-nav-badge" id="sidebarEmailCount">@emailCount</span>
+            </a>
+        </nav>
+
+        <div class="piep-sidebar-footer">
+            <div class="piep-sidebar-user">
+                <div class="piep-avatar">@initials</div>
+                <div class="piep-sidebar-user-meta overflow-hidden">
+                    <div class="text-white fw-semibold text-truncate" style="font-size:0.82rem;">@currentUser.FullName</div>
+                    <div class="text-info text-truncate" style="font-size:0.71rem;">@currentUser.RoleLabel</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="piep-main">
+        <!-- Corporate Top Header Bar -->
+        <header class="piep-topbar">
+            <div class="d-flex align-items-center gap-3 min-w-0">
+                <button type="button" class="btn btn-sm btn-outline-secondary border-0 fs-5 px-2"
+                        id="sidebarToggleBtn" title="Toggle Navigation">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="min-w-0">
+                    <div class="d-flex align-items-center gap-2">
+                        <h1 class="h6 mb-0 fw-bold text-truncate" style="color: var(--pfc-navy);">
+                            @(ViewData["PageHeading"] ?? ViewData["Title"] ?? "Executive Dashboard")
+                        </h1>
+                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle d-none d-md-inline-flex align-items-center gap-1" style="font-size:0.68rem;">
+                            <i class="bi bi-lightning-charge-fill"></i> POC DEMO
+                        </span>
+                    </div>
+                    <div class="text-muted d-none d-sm-block text-truncate" style="font-size:0.74rem;">
+                        Power Finance Corporation Ltd. &middot; Project Information Exchange Portal
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 gap-md-3">
+                <!-- Demo Role Switcher Dropdown -->
+                <div class="dropdown">
+                    <button class="role-switcher-btn dropdown-toggle" type="button" id="demoRoleDropdown"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="badge @currentUser.BadgeCssClass" style="font-size:0.68rem;">
+                            @(currentUser.IsPfcInternal ? "PFC" : "BORROWER")
+                        </span>
+                        <div class="text-start d-none d-md-block" style="line-height:1.15;">
+                            <div class="fw-semibold" style="font-size:0.8rem;">@currentUser.RoleLabel</div>
+                            <div class="text-muted" style="font-size:0.69rem;">@currentUser.FullName</div>
+                        </div>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end role-dropdown-menu" aria-labelledby="demoRoleDropdown">
+                        <div class="px-2 py-1 d-flex align-items-center justify-content-between border-bottom mb-1">
+                            <span class="fw-bold" style="font-size:0.78rem; color: var(--pfc-navy);">
+                                <i class="bi bi-person-badge me-1"></i>Demo Role Switcher
+                            </span>
+                            <span class="badge bg-light text-secondary border" style="font-size:0.66rem;">Cookie + Session</span>
+                        </div>
+
+                        <div class="role-dropdown-header">PFC Internal Officers</div>
+                        @foreach (var r in allRoles.Where(x => x.IsPfcInternal))
+                        {
+                            var isActive = r.Role == currentUser.Role;
+                            <form asp-controller="Role" asp-action="Switch" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="role" value="@r.RoleKey" />
+                                <input type="hidden" name="returnUrl" value="@currentPath" />
+                                <button type="submit" class="role-option-btn @(isActive ? "active-role" : "")">
+                                    <div>
+                                        <div class="fw-semibold" style="font-size:0.82rem; color: var(--pfc-navy);">@r.RoleLabel</div>
+                                        <div class="text-muted" style="font-size:0.72rem;">@r.FullName</div>
+                                    </div>
+                                    @if (isActive)
+                                    {
+                                        <i class="bi bi-check-circle-fill text-primary"></i>
+                                    }
+                                </button>
+                            </form>
+                        }
+
+                        <div class="role-dropdown-header mt-1 border-top pt-2">Borrower Portal Roles</div>
+                        @foreach (var r in allRoles.Where(x => !x.IsPfcInternal))
+                        {
+                            var isActive = r.Role == currentUser.Role;
+                            <form asp-controller="Role" asp-action="Switch" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="role" value="@r.RoleKey" />
+                                <input type="hidden" name="returnUrl" value="@currentPath" />
+                                <button type="submit" class="role-option-btn @(isActive ? "active-role" : "")">
+                                    <div>
+                                        <div class="fw-semibold" style="font-size:0.82rem; color: var(--pfc-navy);">@r.RoleLabel</div>
+                                        <div class="text-muted" style="font-size:0.72rem;">@r.FullName</div>
+                                    </div>
+                                    @if (isActive)
+                                    {
+                                        <i class="bi bi-check-circle-fill text-success"></i>
+                                    }
+                                </button>
+                            </form>
+                        }
+
+                        <!-- Subtle Demo Control Panel -->
+                        <div class="mt-2 pt-2 border-top px-2 pb-1">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span class="text-muted" style="font-size:0.68rem; font-weight:700; letter-spacing:0.05em; text-transform:uppercase;">
+                                    <i class="bi bi-sliders me-1"></i>Demo Controls
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2"
+                                        style="font-size:0.72rem;"
+                                        data-bs-toggle="modal" data-bs-target="#resetDemoModal">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Demo Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulated Email Alerts Bell Button -->
+                <button type="button" class="email-bell-btn" id="emailBellBtn"
+                        data-bs-toggle="offcanvas" data-bs-target="#emailAlertsDrawer"
+                        aria-controls="emailAlertsDrawer"
+                        title="Simulated Email Alerts Log">
+                    <i class="bi bi-bell-fill fs-6"></i>
+                    <span class="email-bell-badge" id="navbarEmailBadge">@emailCount</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace Body -->
+        <main class="piep-content">
+            @RenderBody()
+        </main>
+
+        <!-- Footer -->
+        <footer class="piep-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <strong>Power Finance Corporation Ltd. (PFC)</strong> &mdash; Project Information Exchange Portal (PIEP) Enterprise POC
+            </div>
+            <div>
+                Storage: <code>/App_Data/*.json</code> (Thread-Safe <code>JsonFileStore&lt;T&gt;</code>) &middot; Active Persona: <strong>@currentUser.RoleKey</strong>
+            </div>
+        </footer>
+    </div>
+</div>
+
+<!-- Simulated Email Alerts Offcanvas Drawer -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="emailAlertsDrawer"
+     aria-labelledby="emailAlertsDrawerLabel" style="width: 480px; max-width: 94vw;">
+    <div class="offcanvas-header text-white" style="background: linear-gradient(125deg, var(--pfc-navy-deep), var(--pfc-blue));">
+        <div>
+            <h5 class="offcanvas-title fw-bold mb-0 d-flex align-items-center gap-2" id="emailAlertsDrawerLabel">
+                <i class="bi bi-envelope-check-fill text-warning"></i>
+                Simulated Email Alerts
+            </h5>
+            <div class="small text-white-50">Auto-generated workflow notifications (No SMTP required)</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="p-3 border-bottom bg-light d-flex align-items-center gap-2">
+        <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" class="form-control" id="emailDrawerSearch" placeholder="Filter by subject, recipient, proposal no..." />
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0" id="refreshEmailsBtn" title="Refresh Email Log">
+            <i class="bi bi-arrow-clockwise"></i>
+        </button>
+    </div>
+    <div class="offcanvas-body bg-light" id="emailAlertsContainer">
+        <div class="text-center py-5 text-muted">
+            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+            Loading simulated emails...
+        </div>
+    </div>
+</div>
+
+<!-- Reset Demo Data Confirmation Modal -->
+<div class="modal fade" id="resetDemoModal" tabindex="-1" aria-labelledby="resetDemoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-danger text-white py-2">
+                <h5 class="modal-title h6 fw-bold mb-0" id="resetDemoModalLabel">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Demo Data
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body small">
+                This will wipe <code>/App_Data/*.json</code> &amp; uploaded demo files and cleanly re-seed the <strong>3 initial PFC power-sector proposals</strong>.
+            </div>
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form asp-controller="Role" asp-action="ResetDemoData" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-sm btn-danger fw-semibold">
+                        <i class="bi bi-trash3 me-1"></i>Wipe &amp; Re-Seed
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap 5 Toast Container for All Workflow Actions -->
+@{
+    var serverToastMsg = TempData["ToastMessage"] as string ?? TempData["SuccessMessage"] as string;
+    var serverToastType = TempData["ToastType"] as string ?? (TempData["SuccessMessage"] != null ? "success" : "info");
+}
+<div class="toast-container position-fixed bottom-0 end-0 p-3 d-print-none" style="z-index: 1090;"
+     id="piepToastContainer"
+     data-server-toast="@serverToastMsg"
+     data-server-toast-type="@serverToastType">
+    <div id="piepToast" class="toast align-items-center border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body d-flex align-items-start gap-2" id="piepToastBody">Notification</div>
+            <button type="button" class="btn-close me-2 m-auto" id="piepToastCloseBtn" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

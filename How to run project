@@ -1,0 +1,10 @@
+From the root solution folder (recommended):
+
+    dotnet run --project PIEP.Web
+
+Or from inside the PIEP.Web folder:
+    cd PIEP.Web
+    dotnet run
+
+Open the Portal:
+Once the terminal prints Now listening on: http://localhost:5xxx (or https://localhost:7xxx), Ctrl + Click that URL to open the application in your browser.

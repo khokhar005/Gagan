@@ -1,0 +1,74 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "PIEP.Web/1.0.0": {
+        "dependencies": {
+          "PIEP.BLL": "1.0.0",
+          "PIEP.DAL": "1.0.0",
+          "PIEP.Models": "1.0.0"
+        },
+        "runtime": {
+          "PIEP.Web.dll": {}
+        }
+      },
+      "PIEP.BLL/1.0.0": {
+        "dependencies": {
+          "PIEP.DAL": "1.0.0",
+          "PIEP.Models": "1.0.0"
+        },
+        "runtime": {
+          "PIEP.BLL.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "PIEP.DAL/1.0.0": {
+        "dependencies": {
+          "PIEP.Models": "1.0.0"
+        },
+        "runtime": {
+          "PIEP.DAL.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      },
+      "PIEP.Models/1.0.0": {
+        "runtime": {
+          "PIEP.Models.dll": {
+            "assemblyVersion": "1.0.0.0",
+            "fileVersion": "1.0.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "PIEP.Web/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "PIEP.BLL/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "PIEP.DAL/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "PIEP.Models/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

@@ -1,0 +1,255 @@
+@model CentralOnePagerPageViewModel
+@{
+    ViewData["Title"] = "Central Project Database & Executive One-Pager";
+    ViewData["PageHeading"] = "Central Project Intelligence & Executive One-Pager";
+    var p = Model.Proposal;
+    var f = p?.FinancialSummary;
+    var disbPct = (f is not null && f.SanctionedLoanCr > 0)
+        ? Math.Min(100m, Math.Round((f.DisbursedAmtCr / f.SanctionedLoanCr) * 100m, 1))
+        : 0m;
+}
+
+<!-- Search Header (Hidden on Print) -->
+<section class="piep-card p-3 mb-4 d-print-none">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="h6 fw-bold mb-0" style="color: var(--pfc-navy);">
+                <i class="bi bi-database-fill-check me-2 text-primary"></i>Project Intelligence Search (<code>SP_GET_PROJECT_ONE_PAGER</code>)
+            </h2>
+            <div class="small text-muted">Instant lookup by <strong>Proposal No.</strong>, <strong>Loan No.</strong>, or <strong>Borrower Company Name</strong></div>
+        </div>
+        @if (p is not null)
+        {
+            <div class="d-flex gap-2">
+                <a asp-controller="Proposals" asp-action="Details" asp-route-id="@p.ProposalId" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-window-sidebar me-1"></i>Open Full Workspace
+                </a>
+                <button type="button" class="btn btn-sm btn-primary fw-semibold" onclick="window.print()">
+                    <i class="bi bi-printer-fill me-1"></i>Print / Save One-Pager PDF
+                </button>
+            </div>
+        }
+    </div>
+
+    <form asp-controller="OnePager" asp-action="Index" method="get" class="row g-2 align-items-center">
+        <div class="col-md-9">
+            <div class="input-group">
+                <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                <input type="text" name="search" value="@Model.SearchTerm" class="form-control"
+                       placeholder="Enter Proposal No. (e.g., P/010001), Loan No. (PFC/LN/2025/08941), or Company Name (CVUNL, SuryaShakti, Western Grid)..." />
+            </div>
+        </div>
+        <div class="col-md-3 d-grid">
+            <button type="submit" class="btn btn-primary fw-semibold">
+                <i class="bi bi-search me-1"></i>Fetch Executive One-Pager
+            </button>
+        </div>
+    </form>
+
+    <!-- Quick Lookup Chips -->
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+        <span class="small text-muted fw-semibold">Quick Lookup:</span>
+        @foreach (var item in Model.AllProposalsIndex)
+        {
+            var token = item.ProposalNo ?? item.CompanyName;
+            <a asp-controller="OnePager" asp-action="Index" asp-route-search="@token"
+               class="badge rounded-pill text-decoration-none @(p?.ProposalId == item.ProposalId ? "bg-pfc-navy text-white" : "bg-light text-dark border") px-3 py-2">
+                @(item.ProposalNo ?? $"APP-#{item.ProposalId:D4}") &middot; @(item.CompanyName.Length > 28 ? item.CompanyName[..28] + "..." : item.CompanyName)
+            </a>
+        }
+    </div>
+</section>
+
+@if (p is null)
+{
+    <div class="piep-card p-5 text-center text-muted">
+        <i class="bi bi-search fs-1 d-block mb-2 opacity-50"></i>
+        <h3 class="h6 fw-bold">No matching project found for "@Model.SearchTerm"</h3>
+        <p class="small mb-0">Try searching by Proposal No. (<code>P/010001</code>, <code>P/010002</code>), Loan No. (<code>PFC/LN/2025/08941</code>), or Borrower Name.</p>
+    </div>
+}
+else
+{
+    <!-- Printable Executive One-Pager Sheet -->
+    <article class="piep-card overflow-hidden">
+        <!-- Corporate Board Header -->
+        <div class="p-4 text-white" style="background: linear-gradient(125deg, #071A33, #0B2545 60%, #134074);">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                    <div class="small text-warning fw-bold text-uppercase" style="letter-spacing:0.08em;">
+                        Power Finance Corporation Ltd. &middot; Executive Project One-Pager
+                    </div>
+                    <h2 class="h4 fw-bold mt-1 mb-1">@p.ProjectName</h2>
+                    <div class="small text-white-50">
+                        <strong class="text-white">@p.CompanyName</strong> &middot; @p.StateName &middot; @p.Sector
+                    </div>
+                </div>
+                <div class="text-md-end tabular-nums">
+                    <div class="badge bg-warning text-dark fs-6 px-3 py-2 mb-1">@(p.ProposalNo ?? "Pending Proposal No.")</div>
+                    @if (!string.IsNullOrWhiteSpace(p.LoanNo))
+                    {
+                        <div class="small fw-semibold text-info">Loan No.: @p.LoanNo</div>
+                    }
+                    <div class="small text-white-50">Stage: <strong class="text-white">@p.CurrentStage</strong> &middot; Tech: <strong class="text-white">@p.TechnologyType</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4">
+            <!-- Cursor 1: PIEP_LOAN_FINANCIAL_SUMMARY -->
+            <h3 class="h6 fw-bold text-uppercase mb-3 pb-2 border-bottom" style="color: var(--pfc-navy); letter-spacing:0.05em;">
+                <i class="bi bi-cash-coin me-2 text-primary"></i>1. Financial Summary &amp; Credit Snapshot (<code>PIEP_LOAN_FINANCIAL_SUMMARY</code>)
+            </h3>
+
+            <div class="row g-3 mb-3 tabular-nums">
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="p-2 px-3 rounded-3 border bg-light h-100">
+                        <div class="small text-muted" style="font-size:0.72rem;">Project Cost</div>
+                        <div class="fw-bold fs-6" style="color: var(--pfc-navy);">&#8377;@(f?.ProjectCostCr.ToString("N2") ?? p.ProposalCostCr.ToString("N2")) Cr.</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="p-2 px-3 rounded-3 border bg-light h-100">
+                        <div class="small text-muted" style="font-size:0.72rem;">Debt : Equity</div>
+                        <div class="fw-bold fs-6" style="color: var(--pfc-navy);">@(f?.DebtEquityRatio ?? "N/A")</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="p-2 px-3 rounded-3 border bg-light h-100">
+                        <div class="small text-muted" style="font-size:0.72rem;">Sanctioned Loan</div>
+                        <div class="fw-bold fs-6 text-success">&#8377;@(f?.SanctionedLoanCr.ToString("N2") ?? "0.00") Cr.</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="p-2 px-3 rounded-3 border bg-light h-100">
+                        <div class="small text-muted" style="font-size:0.72rem;">Disbursed Amt</div>
+                        <div class="fw-bold fs-6 text-primary">&#8377;@(f?.DisbursedAmtCr.ToString("N2") ?? "0.00") Cr.</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="p-2 px-3 rounded-3 border bg-light h-100">
+                        <div class="small text-muted" style="font-size:0.72rem;">Outstanding Amt</div>
+                        <div class="fw-bold fs-6 text-danger">&#8377;@(f?.OutstandingAmtCr.ToString("N2") ?? "0.00") Cr.</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="p-2 px-3 rounded-3 border bg-light h-100">
+                        <div class="small text-muted" style="font-size:0.72rem;">COD Date</div>
+                        <div class="fw-bold fs-6" style="color: var(--pfc-navy);">@(f?.CodDate?.ToString("dd MMM yyyy") ?? "TBD")</div>
+                    </div>
+                </div>
+            </div>
+
+            @if (f is not null && f.SanctionedLoanCr > 0)
+            {
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="fw-semibold text-muted">Disbursement Utilization</span>
+                        <span class="fw-bold text-primary tabular-nums">@disbPct% Disbursed (&#8377;@f.DisbursedAmtCr.ToString("N2") / &#8377;@f.SanctionedLoanCr.ToString("N2") Cr.)</span>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar bg-primary" style="width: @disbPct%;"></div>
+                    </div>
+                </div>
+            }
+
+            <div class="row g-3 mb-4 small">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 border h-100">
+                        <div class="fw-bold text-muted text-uppercase mb-1" style="font-size:0.72rem;">Repayment Status</div>
+                        <div>@(f?.RepaymentStatus ?? "N/A")</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 border h-100">
+                        <div class="fw-bold text-muted text-uppercase mb-1" style="font-size:0.72rem;">Security Status</div>
+                        <div>@(f?.SecurityStatus ?? "N/A")</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cursor 2 & Cursor 3 Side by Side -->
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <h3 class="h6 fw-bold text-uppercase mb-2 pb-2 border-bottom" style="color: var(--pfc-navy); letter-spacing:0.05em;">
+                        <i class="bi bi-people-fill me-2 text-primary"></i>2. Assigned PFC Officers
+                    </h3>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle small mb-0">
+                            <thead class="table-light">
+                            <tr>
+                                <th>Role</th>
+                                <th>Officer (EmpCode)</th>
+                                <th>Unit</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var off in Model.CurrentOfficers)
+                            {
+                                <tr>
+                                    <td><span class="badge bg-light text-dark border">@off.AssignedRole</span></td>
+                                    <td>
+                                        <div class="fw-semibold">@off.FullName</div>
+                                        <div class="text-muted" style="font-size:0.72rem;">@off.EmpCode &middot; @off.EmailId</div>
+                                    </td>
+                                    <td>@off.UnitName</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (p.Amendments.Any())
+                    {
+                        <h3 class="h6 fw-bold text-uppercase mt-4 mb-2 pb-2 border-bottom" style="color: var(--pfc-navy); letter-spacing:0.05em;">
+                            <i class="bi bi-journal-text me-2 text-primary"></i>Amendments Logged (@p.Amendments.Count)
+                        </h3>
+                        @foreach (var am in p.Amendments.OrderByDescending(x => x.AmendmentDate))
+                        {
+                            <div class="border rounded-2 p-2 mb-2 small bg-light">
+                                <div class="fw-semibold">@am.AmendmentDate.ToString("dd MMM yyyy") &mdash; @am.Particulars</div>
+                                <div class="text-muted">@am.Remarks</div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <div class="col-lg-7">
+                    <h3 class="h6 fw-bold text-uppercase mb-2 pb-2 border-bottom" style="color: var(--pfc-navy); letter-spacing:0.05em;">
+                        <i class="bi bi-folder2-open me-2 text-primary"></i>3. Latest Key Documents (@Model.ActiveDocuments.Count)
+                    </h3>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle small mb-0">
+                            <thead class="table-light">
+                            <tr>
+                                <th>Category</th>
+                                <th>Period / Ref</th>
+                                <th>Document File</th>
+                                <th>Date</th>
+                                <th class="text-end d-print-none">File</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            @foreach (var doc in Model.ActiveDocuments.Take(10))
+                            {
+                                <tr>
+                                    <td><span class="badge bg-pfc-navy">@doc.DocCategory</span></td>
+                                    <td>@(doc.PeriodOrRef ?? "-")</td>
+                                    <td class="fw-semibold">@doc.OriginalFileName</td>
+                                    <td class="text-nowrap text-muted">@doc.UploadedOn.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                    <td class="text-end d-print-none">
+                                        <a asp-controller="Documents" asp-action="Download" asp-route-id="@doc.DocId"
+                                           class="btn btn-sm btn-outline-primary py-0 px-2">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </article>
+}

@@ -1,0 +1,15 @@
+Prepare this 4-layer PIEP solution for single-service Docker deployment on Render:
+
+Check the <TargetFramework> in PIEP.Web/PIEP.Web.csproj and create a multi-stage Dockerfile in the solution root using the matching [mcr.microsoft.com/dotnet/sdk](https://mcr.microsoft.com/dotnet/sdk) and aspnet images. Ensure /app/App_Data/Uploads is created with write permissions, ASPNETCORE_URLS defaults to http://+:10000, and port 10000 is exposed.
+
+Create a .dockerignore file in the solution root excluding .git, bin/, obj/, Logs/, Database/, and App_Data/Uploads/.
+
+Update PIEP.Web/Program.cs so that:
+
+When the PORT environment variable is present (Render), Kestrel binds to [http://0.0.0.0](http://0.0.0.0):{PORT} (while keeping normal local launchSettings.json ports intact when running locally).
+
+ForwardedHeadersMiddleware (XForwardedFor and XForwardedProto) is configured so HTTPS termination at Render's load balancer works properly, and app.UseHttpsRedirection() is only enabled in Development (to prevent redirect loops on Render).
+
+SignalR WebSockets work cleanly behind Render's proxy.
+
+Verify the solution still builds cleanly with dotnet build.

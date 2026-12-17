@@ -1,0 +1,282 @@
+@model HandoverConsoleViewModel
+@{
+    ViewData["Title"] = "Officer Transfer & Handover";
+    ViewData["PageHeading"] = "Officer Transfer & Handover Console";
+    var canHandover = Model.CurrentUser.Role is DemoRole.HOU or DemoRole.ED_Projects or DemoRole.ED_BDU;
+}
+
+<form id="handoverCsrfForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+<div id="handoverAlert" class="alert d-none small py-2 mb-3" role="alert"></div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="h5 fw-bold mb-0" style="color: var(--pfc-navy);">
+            <i class="bi bi-arrow-left-right me-2 text-primary"></i>Seamless Officer Rights Handover (<code>SP_TRANSFER_OFFICER_RIGHTS</code>)
+        </h2>
+        <div class="small text-muted">
+            Transfer <code>PROJECT_OFFICER</code> or <code>EA_OFFICER</code> ownership while preserving complete historical assignment &amp; audit trails.
+        </div>
+    </div>
+    @if (!canHandover)
+    {
+        <span class="badge bg-warning text-dark px-3 py-2">
+            <i class="bi bi-shield-lock me-1"></i>Switch Demo Role to HOU, ED_Projects, or ED_BDU to execute handovers
+        </span>
+    }
+    else
+    {
+        <span class="badge bg-success px-3 py-2">
+            <i class="bi bi-check-circle-fill me-1"></i>Authorized: @Model.CurrentUser.RoleLabel
+        </span>
+    }
+</div>
+
+<div class="piep-card mb-4">
+    <div class="piep-card-header fw-bold" style="color: var(--pfc-navy);">
+        <i class="bi bi-briefcase-fill me-2 text-primary"></i>Active Proposal Officer Ownership Matrix
+    </div>
+    <div class="p-3">
+        <div class="table-responsive">
+            <table class="table table-piep align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Proposal</th>
+                    <th>Current Project Officer</th>
+                    <th>Current EA Officer</th>
+                    <th class="text-end">Handover Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var p in Model.Proposals)
+                {
+                    var projOff = p.OfficerAssignments.FirstOrDefault(a => a.IsCurrentOwner && a.AssignedRole == AssignedOfficerRole.PROJECT_OFFICER);
+                    var eaOff = p.OfficerAssignments.FirstOrDefault(a => a.IsCurrentOwner && a.AssignedRole == AssignedOfficerRole.EA_OFFICER);
+                    var propLabel = $"{p.ProposalNo ?? $"APP-#{p.ProposalId:D4}"} - {p.ProjectName}";
+
+                    <tr>
+                        <td>
+                            <a asp-controller="Proposals" asp-action="Details" asp-route-id="@p.ProposalId" class="fw-bold text-decoration-none" style="color: var(--pfc-navy);">
+                                @(p.ProposalNo ?? $"APP-#{p.ProposalId:D4}")
+                            </a>
+                            <div class="small text-muted">@p.ProjectName</div>
+                            <span class="badge bg-light text-secondary border" style="font-size:0.68rem;">@p.CurrentStage</span>
+                        </td>
+                        <td>
+                            @if (projOff is not null)
+                            {
+                                <div class="fw-semibold small">@projOff.OfficerName</div>
+                                <div class="text-muted" style="font-size:0.72rem;">Since @projOff.AssignedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Unassigned</span>
+                            }
+                        </td>
+                        <td>
+                            @if (eaOff is not null)
+                            {
+                                <div class="fw-semibold small">@eaOff.OfficerName</div>
+                                <div class="text-muted" style="font-size:0.72rem;">Since @eaOff.AssignedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Unassigned</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1 js-open-handover"
+                                    data-proposal-id="@p.ProposalId"
+                                    data-proposal-label="@propLabel"
+                                    data-role="PROJECT_OFFICER"
+                                    data-old-id="@(projOff?.OfficerId ?? 0)"
+                                    data-old-name="@(projOff?.OfficerName ?? "Unassigned")"
+                                    disabled="@(!canHandover)">
+                                <i class="bi bi-arrow-left-right me-1"></i>Transfer Project Officer
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-info js-open-handover"
+                                    data-proposal-id="@p.ProposalId"
+                                    data-proposal-label="@propLabel"
+                                    data-role="EA_OFFICER"
+                                    data-old-id="@(eaOff?.OfficerId ?? 0)"
+                                    data-old-name="@(eaOff?.OfficerName ?? "Unassigned")"
+                                    disabled="@(!canHandover)">
+                                <i class="bi bi-arrow-left-right me-1"></i>Transfer EA Officer
+                            </button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Historical Handover & Assignment Log -->
+<div class="piep-card">
+    <div class="piep-card-header fw-bold" style="color: var(--pfc-navy);">
+        <i class="bi bi-clock-history me-2 text-primary"></i>Historical Officer Assignment &amp; Handover Trail
+    </div>
+    <div class="p-3">
+        <div class="table-responsive">
+            <table class="table table-piep table-sm align-middle mb-0">
+                <thead>
+                <tr>
+                    <th>Proposal</th>
+                    <th>Role</th>
+                    <th>Officer</th>
+                    <th>Status</th>
+                    <th>Assigned / Transferred</th>
+                    <th>Handover Remarks</th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach (var row in Model.Proposals.SelectMany(p => p.OfficerAssignments.Select(a => new { Proposal = p, Assignment = a }))
+                    .OrderByDescending(x => x.Assignment.TransferredOn ?? x.Assignment.AssignedOn))
+                {
+                    <tr class="@(row.Assignment.IsCurrentOwner ? "" : "table-light text-muted")">
+                        <td class="fw-semibold small">@(row.Proposal.ProposalNo ?? $"APP-#{row.Proposal.ProposalId:D4}")</td>
+                        <td><span class="badge bg-light text-dark border">@row.Assignment.AssignedRole</span></td>
+                        <td class="small fw-semibold">@row.Assignment.OfficerName</td>
+                        <td>
+                            @if (row.Assignment.IsCurrentOwner)
+                            {
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Current Owner</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary">Handed Over</span>
+                            }
+                        </td>
+                        <td class="small text-nowrap">
+                            <div>Assigned: @row.Assignment.AssignedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+                            @if (row.Assignment.TransferredOn.HasValue)
+                            {
+                                <div class="text-danger">Transferred: @row.Assignment.TransferredOn.Value.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")</div>
+                            }
+                        </td>
+                        <td class="small">@(row.Assignment.HandoverRemarks ?? "-")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Officer Handover Modal -->
+<div class="modal fade" id="officerHandoverModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header text-white" style="background: linear-gradient(125deg, var(--pfc-navy-deep), var(--pfc-blue));">
+                <h5 class="modal-title h6 fw-bold">
+                    <i class="bi bi-arrow-left-right me-2"></i>Officer Transfer &amp; Handover (<code>SP_TRANSFER_OFFICER_RIGHTS</code>)
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="handoverModalForm">
+                <div class="modal-body">
+                    <input type="hidden" id="hoProposalId" />
+                    <input type="hidden" id="hoOldOfficerId" />
+                    <input type="hidden" id="hoAssignedRole" />
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold text-muted mb-0">Proposal</label>
+                        <div class="fw-bold small" id="hoProposalLabel" style="color: var(--pfc-navy);"></div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted mb-0">Role Being Transferred</label>
+                            <div><span class="badge bg-pfc-navy" id="hoRoleBadge"></span></div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted mb-0">Outgoing Officer</label>
+                            <div class="fw-semibold small text-danger" id="hoOldOfficerName"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold mb-1" for="hoNewOfficerId">Select Incoming Officer <span class="text-danger">*</span></label>
+                        <select id="hoNewOfficerId" class="form-select form-select-sm" required>
+                            @foreach (var off in Model.AllOfficers.Where(o => o.IsActive))
+                            {
+                                <option value="@off.OfficerId">@off.FullName (@off.EmpCode &middot; @off.UnitName Unit &middot; @off.DesignationRole)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold mb-1" for="hoRemarks">Handover Remarks <span class="text-danger">*</span></label>
+                        <textarea id="hoRemarks" class="form-control form-control-sm" rows="3" required maxlength="500"
+                                  placeholder="e.g., Officer transferred to Regional Office Mumbai; full dossier & open queries handed over."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-primary fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Execute Handover &amp; Log Audit
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            "use strict";
+
+            const csrfToken = document.querySelector('#handoverCsrfForm input[name="__RequestVerificationToken"]').value;
+            const modal = new bootstrap.Modal(document.getElementById("officerHandoverModal"));
+
+            function showAlert(msg, type) {
+                const el = document.getElementById("handoverAlert");
+                el.className = `alert alert-${type} small py-2 mb-3`;
+                el.innerHTML = `<i class="bi bi-${type === "success" ? "check-circle-fill" : "exclamation-triangle-fill"} me-2"></i>${msg}`;
+                el.classList.remove("d-none");
+                if (window.piepShowToast) window.piepShowToast(msg, type);
+            }
+
+            document.querySelectorAll(".js-open-handover").forEach(btn => {
+                btn.addEventListener("click", function () {
+                    document.getElementById("hoProposalId").value = this.getAttribute("data-proposal-id");
+                    document.getElementById("hoOldOfficerId").value = this.getAttribute("data-old-id");
+                    document.getElementById("hoAssignedRole").value = this.getAttribute("data-role");
+                    document.getElementById("hoProposalLabel").textContent = this.getAttribute("data-proposal-label");
+                    document.getElementById("hoRoleBadge").textContent = this.getAttribute("data-role");
+                    document.getElementById("hoOldOfficerName").textContent = this.getAttribute("data-old-name");
+                    document.getElementById("hoRemarks").value = "";
+                    modal.show();
+                });
+            });
+
+            document.getElementById("handoverModalForm").addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const payload = {
+                    proposalId: parseInt(document.getElementById("hoProposalId").value, 10),
+                    oldOfficerId: parseInt(document.getElementById("hoOldOfficerId").value, 10),
+                    newOfficerId: parseInt(document.getElementById("hoNewOfficerId").value, 10),
+                    assignedRole: document.getElementById("hoAssignedRole").value,
+                    handoverRemarks: document.getElementById("hoRemarks").value.trim()
+                };
+
+                const resp = await fetch("/Proposals/TransferOfficer", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrfToken, "X-Requested-With": "XMLHttpRequest" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await window.piepParseJson(resp);
+                if (!resp.ok || !data.success) {
+                    modal.hide();
+                    showAlert(data.message || "Officer transfer failed.", "danger");
+                    return;
+                }
+
+                if (window.piepQueueToast) window.piepQueueToast(data.message || "Officer handover completed.", "success");
+                window.location.reload();
+            });
+        })();
+    </script>
+}
